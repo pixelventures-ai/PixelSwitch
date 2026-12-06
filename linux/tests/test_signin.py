@@ -25,6 +25,10 @@ MANUAL = ("https://claude.com/cai/oauth/authorize?code=true&client_id=9d1c250a-e
           "+user%3Ainference&code_challenge=TESTCHALLENGE123&code_challenge_method=S256&state=TESTSTATE456")
 AUTOMATIC = MANUAL.replace("https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback", "http%3A%2F%2Flocalhost%3A54545%2Fcallback")
 OBSERVED = f"Opening browser to sign in…\nIf the browser didn't open, visit: {MANUAL}\nPaste code here if prompted > "
+# Claude Code 2.1.337 (2026-12-06): the compact manual link (no redirect_uri; two characters packing the client and
+# scopes, then the 43-character code_challenge, a test value here), on a line of its own after ``visit:``.
+COMPACT = "https://claude.ai/oauth/authorize?z-TESTCHALLENGE0123456789abcdefghijklmnopqrst"
+OBSERVED_2337 = f"Opening browser to sign in…\nIf the browser didn't open, visit:\n{COMPACT}\nPaste code here if prompted > "
 
 
 class ParserTests(unittest.TestCase):
@@ -48,6 +52,28 @@ class ParserTests(unittest.TestCase):
         self.assertIsNone(parse.manual_link(f"If the browser didn't open, visit: {AUTOMATIC}\n"))
         redrawn = f"⠋ Opening\r⠙ Opening\rIf the browser didn't open, visit: {MANUAL}\r\n"
         self.assertEqual(parse.manual_link(redrawn), MANUAL)
+
+    def test_claude_code_2_1_337_prints_a_compact_link_on_its_own_line(self):
+        self.assertEqual(parse.manual_link(OBSERVED_2337), COMPACT)
+        osc8 = f"Opening browser to sign in…\nIf the browser didn't open, visit:\n\x1b]8;;{COMPACT}\x07{COMPACT}\x1b]8;;\x07\nPaste > "
+        self.assertEqual(parse.manual_link(osc8), COMPACT)
+        self.assertEqual(parse.manual_link(f"If the browser didn't open, visit:\n{MANUAL}\nPaste > "), MANUAL,
+                         "a full link on its own line (CLAUDE_CODE_FULL_SIGN_IN_LINK)")
+        hinted = COMPACT + "&login_hint=someone%40example.com"
+        self.assertEqual(parse.manual_link(f"If the browser didn't open, visit:\n{hinted}\nPaste > "), hinted)
+        self.assertEqual(parse.manual_link(f"Sign in at:\n{COMPACT}\n> "), COMPACT)
+
+    def test_a_link_not_yet_ended_is_not_taken(self):
+        self.assertIsNone(parse.manual_link(f"If the browser didn't open, visit:\n{COMPACT}"))
+        self.assertIsNone(parse.manual_link(f"If the browser didn't open, visit: {MANUAL}"))
+        self.assertIsNone(parse.manual_link(f"If the browser didn't open, visit:\n\x1b]8;;{COMPACT}"))
+
+    def test_what_follows_visit_must_be_a_sign_in_link(self):
+        self.assertIsNone(parse.manual_link("If the browser didn't open, visit:\nhttps://docs.claude.com/en/sign-in\n"))
+        self.assertIsNone(parse.manual_link(f"If the browser didn't open, visit:\n{AUTOMATIC}\n"))
+        self.assertIsNone(parse.manual_link("If the browser didn't open, visit:\nhttps://claude.ai/oauth/authorize\n"))
+        self.assertIsNone(parse.automatic_link(COMPACT + "\n"))
+        self.assertEqual(parse.redacted(COMPACT), "https://claude.ai/oauth/authorize")
 
     def test_the_automatic_link_comes_from_the_capture_file(self):
         self.assertEqual(parse.automatic_link(AUTOMATIC + "\n"), AUTOMATIC)
@@ -473,6 +499,22 @@ class SessionTests(SessionHarness):
         self.assertTrue(wait_for(lambda: session.manual_link is not None, 15))
         self.assertEqual(session.state, "waitingForUser")
         self.assertIsNone(session.automatic_link)
+
+    def test_claude_code_2_1_337_output_gives_the_other_device_link(self):
+        script = os.path.join(self.home, "bin", "claude_2337")
+        with open(script, "w") as handle:
+            handle.write("#!/bin/sh\n\"$BROWSER\" '%s'\nprintf 'Opening browser to sign in\\n'\n"
+                         "printf \"If the browser didn't open, visit:\\n%%s\\n\" '%s'\n"
+                         "printf 'Paste code here if prompted > '\nsleep 30\n" % (AUTOMATIC, COMPACT))
+        os.chmod(script, 0o755)
+        self.stub = script
+        session = self.session()
+        session.start()
+        self.assertTrue(wait_for(lambda: session.manual_link and session.automatic_link, 15))
+        self.assertEqual(session.manual_link, COMPACT)
+        self.assertEqual(session.automatic_link, AUTOMATIC)
+        self.assertEqual(session.state, "waitingForUser")
+        self.assertFalse(any("TESTCHALLENGE" in line for line in self.logs))
 
     def test_the_log_never_carries_a_query_value(self):
         session = self.session()

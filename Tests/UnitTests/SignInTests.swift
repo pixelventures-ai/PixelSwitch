@@ -24,6 +24,13 @@ enum SignInTestKit {
     /// Exactly what `claude auth login` wrote to stdout on 2026-09-25, prompt included (no trailing newline).
     static let observedOutput = "Opening browser to sign in\u{2026}\nIf the browser didn't open, visit: \(manualURLString)\nPaste code here if prompted > "
     static let accountId = UUID(uuidString: "0B8D2C4E-6F1A-4C3B-9D5E-7A8B9C0D1E2F")!
+    /// The compact manual link Claude Code 2.1.337 prints: no `redirect_uri`; the query is two
+    /// characters packing the client and scopes, then the 43-character code_challenge (a test
+    /// value here). The `state` is left out of it.
+    static let compactManualURLString = "https://claude.ai/oauth/authorize?z-TESTCHALLENGE0123456789abcdefghijklmnopqrst"
+    /// Exactly what Claude Code 2.1.337's `claude auth login` wrote to a pipe on 2026-12-06,
+    /// prompt included: the link is compact and on a line of its own after `visit:`.
+    static let observedOutput2337 = "Opening browser to sign in\u{2026}\nIf the browser didn't open, visit:\n\(compactManualURLString)\nPaste code here if prompted > "
 }
 
 // MARK: - Parser
@@ -62,6 +69,40 @@ enum SignInTestKit {
 
     let redrawn = "\u{280B} Opening\r\u{2819} Opening\rIf the browser didn't open, visit: \(manualString)\r\n"
     check(SignInOutputParser.manualLink(in: redrawn) == manual, "sign-in parser: carriage-return redraws do not glue the link to other text")
+
+    // Claude Code 2.1.337 (2026-12-06): the link moved to the line after `visit:` and is compact.
+    let compactString = SignInTestKit.compactManualURLString
+    let compact = URL(string: compactString)!
+    check(SignInOutputParser.manualLink(in: SignInTestKit.observedOutput2337) == compact,
+          "sign-in parser: reads the compact manual link from Claude Code 2.1.337's exact output")
+    let compactOSC8 = "Opening browser to sign in\u{2026}\nIf the browser didn't open, visit:\n\u{1B}]8;;\(compactString)\u{07}\(compactString)\u{1B}]8;;\u{07}\nPaste code here if prompted > "
+    check(SignInOutputParser.manualLink(in: compactOSC8) == compact,
+          "sign-in parser: 2.1.337's OSC-8 hyperlink (printed when a terminal is assumed) yields the compact link")
+    let fullOnItsOwnLine = "Opening browser to sign in\u{2026}\nIf the browser didn't open, visit:\n\(manualString)\nPaste code here if prompted > "
+    check(SignInOutputParser.manualLink(in: fullOnItsOwnLine) == manual,
+          "sign-in parser: a full link on the line after visit: (CLAUDE_CODE_FULL_SIGN_IN_LINK) is read")
+    let hinted = compactString + "&login_hint=someone%40example.com"
+    check(SignInOutputParser.manualLink(in: "If the browser didn't open, visit:\n\(hinted)\nPaste code here if prompted > ") == URL(string: hinted)!,
+          "sign-in parser: a compact link carrying the re-sign email is read whole")
+    check(SignInOutputParser.manualLink(in: "Sign in at:\n\(compactString)\n> ") == compact,
+          "sign-in parser: a compact link under other wording is still found")
+    check(SignInOutputParser.manualLink(in: "If the browser didn't open, visit:\n\(compactString)") == nil,
+          "sign-in parser: a link not yet ended by a newline may be cut short, so it is not taken")
+    check(SignInOutputParser.manualLink(in: "If the browser didn't open, visit: \(manualString)") == nil,
+          "sign-in parser: a full link not yet ended by a newline is not taken either")
+    check(SignInOutputParser.manualLink(in: "If the browser didn't open, visit:\n\u{1B}]8;;\(compactString)") == nil,
+          "sign-in parser: an OSC-8 hyperlink not yet closed is not taken")
+    check(SignInOutputParser.manualLink(in: "If the browser didn't open, visit:\nhttps://docs.claude.com/en/sign-in\n") == nil,
+          "sign-in parser: a URL on the line after visit: that is not a sign-in link is not taken")
+    check(SignInOutputParser.manualLink(in: "If the browser didn't open, visit:\n\(automaticString)\n") == nil,
+          "sign-in parser: the automatic link on the line after visit: is never taken for the manual one")
+    check(SignInOutputParser.manualLink(in: "If the browser didn't open, visit:\nhttps://claude.ai/oauth/authorize\n") == nil,
+          "sign-in parser: a sign-in page address with no query is not a sign-in link")
+    check(SignInOutputParser.automaticLink(inCaptureFile: compactString + "\n") == nil,
+          "sign-in parser: a compact link is never taken for the automatic one")
+    let redactedCompact = SignInOutputParser.redacted(compact)
+    check(redactedCompact == "https://claude.ai/oauth/authorize" && !redactedCompact.contains("TESTCHALLENGE"),
+          "sign-in parser: the loggable form of a compact link carries no query", redactedCompact)
 
     check(SignInOutputParser.automaticLink(inCaptureFile: automaticString + "\n") == automatic,
           "sign-in parser: reads the automatic link from a one-line capture file")
@@ -542,6 +583,24 @@ extension SignInTestKit {
         let rig = Rig()
         defer { rig.cleanUp() }
         rig.session.start()
+        rig.writeCapture(SignInTestKit.automaticURLString + "\n")
+        rig.scheduler.advance(by: SignInSession.capturePollInterval)
+        let text = SignInTestKit.observedOutput2337
+        let cut = text.index(text.range(of: "?z-")!.upperBound, offsetBy: 10)
+        rig.handle.emit(String(text[..<cut]))
+        check(rig.session.manualLink == nil, "session: a compact link cut mid-query is not shown as the link")
+        rig.handle.emit(String(text[cut...]))
+        check(rig.session.manualLink == URL(string: SignInTestKit.compactManualURLString)!
+              && rig.session.automaticLink == automatic && rig.session.state == .waitingForUser,
+              "session: Claude Code 2.1.337's output gives the other-device link beside the automatic one")
+        let logged = rig.logs.value.joined(separator: "\n")
+        check(!logged.contains("TESTCHALLENGE"), "session: the log never carries a compact link's query", logged)
+    }
+
+    do {
+        let rig = Rig()
+        defer { rig.cleanUp() }
+        rig.session.start()
         check(!rig.session.submitCode("abc#def"), "session: no code is accepted before any link is shown")
         rig.handle.emit(SignInTestKit.observedOutput)
         check(!rig.session.submitCode("abcdef") && rig.handle.linesWritten.isEmpty, "session: a code without # is refused and nothing is sent")
@@ -783,6 +842,40 @@ extension SignInTestKit {
     check(session.state == .succeeded(accountId: SignInTestKit.accountId) && finishes.value == 1, "end to end: it succeeds, reported once")
     let leftovers = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasPrefix(SignInLinkCapture.folderPrefix) }
     check(leftovers.isEmpty, "end to end: nothing is left behind", "\(leftovers)")
+
+    // Claude Code 2.1.337's shape: the compact link on its own line after `visit:`.
+    let fake2337 = SignInTestKit.writeScript(in: dir, named: "claude-2337", """
+        #!/bin/sh
+        [ "$1 $2" = "auth login" ] || exit 64
+        "$BROWSER" "$SIGNIN_TEST_AUTOMATIC" || exit 65
+        printf 'Opening browser to sign in\\342\\200\\246\\n'
+        printf "If the browser didn't open, visit:\\n%s\\n" "$SIGNIN_TEST_COMPACT"
+        printf 'Paste code here if prompted > '
+        IFS= read -r line || exit 66
+        case "$line" in
+          ?*#?*) printf '\\nLogin successful.\\n'; exit 0 ;;
+          *) exit 1 ;;
+        esac
+
+        """)
+    let compact = URL(string: SignInTestKit.compactManualURLString)!
+    let current = SignInSession(
+        purpose: .newAccount,
+        launch: SignInLaunch(executable: fake2337, environment: environment.merging(["SIGNIN_TEST_COMPACT": SignInTestKit.compactManualURLString]) { _, new in new }),
+        runner: ProcessSignInRunner(),
+        scheduler: MainQueueSignInScheduler(),
+        captureParent: dir,
+        complete: { _ in .succeeded(accountId: SignInTestKit.accountId) },
+        onFinish: { _ in }
+    )
+    current.start()
+    check(SignInTestKit.spin(until: { current.manualLink != nil && current.automaticLink != nil }),
+          "end to end (2.1.337): both links arrive from a real process")
+    check(current.manualLink == compact && current.automaticLink == automatic && current.state == .waitingForUser,
+          "end to end (2.1.337): the other-device link is the compact one and the session waits for the user")
+    check(current.submitCode("abc#def"), "end to end (2.1.337): the code reaches the process")
+    check(SignInTestKit.spin(until: { current.state.isFinished }) && current.state == .succeeded(accountId: SignInTestKit.accountId),
+          "end to end (2.1.337): the process exits and the sign-in succeeds")
 
     let waits = SignInTestKit.writeScript(in: dir, named: "claude-waits", """
         #!/bin/sh

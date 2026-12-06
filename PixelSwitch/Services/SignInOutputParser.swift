@@ -2,33 +2,53 @@ import Foundation
 
 /// Reads the two sign-in links out of what `claude auth login` produces.
 ///
-/// Claude Code 2.1.280 prints, in order: `Opening browser to sign in…`, then
+/// Claude Code 2.1.280 printed, in order: `Opening browser to sign in…`, then
 /// `If the browser didn't open, visit: <manual link>`, then the prompt
-/// `Paste code here if prompted > ` with no newline. The manual link sends the
+/// `Paste code here if prompted > ` with no newline. That manual link sends the
 /// browser back to `https://platform.claude.com/oauth/code/callback`, where the
-/// page shows a code to paste back. The automatic link, which Claude Code hands
-/// to `$BROWSER`, sends it back to `http://localhost:<port>/callback`, served by
-/// the CLI itself. The URL is formatted by a terminal-hyperlink helper, so OSC-8
-/// wrapping and colour codes are tolerated even though none were seen.
+/// page shows a code to paste back.
+///
+/// Claude Code 2.1.337 (seen 2026-12-06) prints the link on the line AFTER
+/// `visit:`, and compact: `https://claude.ai/oauth/authorize?<packed>`, with no
+/// `redirect_uri` (the query is two characters packing the client and scopes,
+/// then the code_challenge; claude.ai fills in the code-callback redirect). Its
+/// `CLAUDE_CODE_FULL_SIGN_IN_LINK` setting brings back the full link, still on
+/// its own line. Both shapes are read.
+///
+/// The automatic link, which Claude Code hands to `$BROWSER` in full, sends the
+/// browser back to `http://localhost:<port>/callback`, served by the CLI itself.
+/// The URL is formatted by a terminal-hyperlink helper, so OSC-8 wrapping and
+/// colour codes are tolerated.
 ///
 /// Pure: no state, no I/O. Never log what these functions return; log
 /// `redacted(_:)` instead, because the query carries `state` and `code_challenge`.
 enum SignInOutputParser {
 
-    /// The manual (code-callback) link: the sign-in URL on the `visit:` line
-    /// (one with a `redirect_uri` that is not localhost), else the first https
-    /// URL anywhere whose `redirect_uri` is a `/oauth/code/callback` URL.
+    /// The manual (code-callback) link, from output that may still be arriving.
+    /// Only a link already ended (by a newline, a space or a closed hyperlink) is
+    /// taken, so a link split across two reads is never shown cut short. First
+    /// the sign-in link after `visit:`, on that line or else the next line that
+    /// has text: a full link whose `redirect_uri` is not localhost, or a compact
+    /// one. Failing that, the first such link anywhere whose `redirect_uri` is a
+    /// `/oauth/code/callback` URL, or that is compact.
     static func manualLink(in output: String) -> URL? {
         let visible = stripTerminalEscapes(output)
-        for line in visible.split(whereSeparator: \.isNewline) {
+        // Only lines already ended by a newline; the last, unfinished one may still grow.
+        let settled = visible.lastIndex(where: \.isNewline).map { visible[...$0] } ?? ""
+        let lines = settled.split(whereSeparator: \.isNewline).map(String.init)
+        for (index, line) in lines.enumerated() {
             guard let marker = line.range(of: "visit:", options: .caseInsensitive) else { continue }
-            let onLine = httpsURLs(in: String(line[marker.upperBound...]))
-            if let url = onLine.first(where: { redirectURI(of: $0) != nil && !redirectsToLocalhost($0) }) {
+            var nearby = httpsURLs(in: String(line[marker.upperBound...]))
+            if nearby.isEmpty,
+               let next = lines[(index + 1)...].first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) {
+                nearby = httpsURLs(in: next)
+            }
+            if let url = nearby.first(where: { isCompactSignInLink($0) || (redirectURI(of: $0) != nil && !redirectsToLocalhost($0)) }) {
                 return url
             }
         }
-        let candidates = hyperlinkTargets(in: output).compactMap(httpsURL) + httpsURLs(in: visible)
-        return candidates.first(where: redirectsToCodeCallback)
+        let candidates = hyperlinkTargets(in: output).compactMap(httpsURL) + httpsURLs(in: visible, endedOnly: true)
+        return candidates.first(where: { redirectsToCodeCallback($0) || isCompactSignInLink($0) })
     }
 
     /// The automatic (localhost) link from the capture file the `$BROWSER`
@@ -83,6 +103,7 @@ enum SignInOutputParser {
     }
 
     /// The targets of OSC-8 hyperlinks (`ESC ] 8 ; params ; URI ST`), in order.
+    /// A sequence not yet closed (its target may be cut short) is left out.
     static func hyperlinkTargets(in text: String) -> [String] {
         let scalars = Array(text.unicodeScalars)
         var targets: [String] = []
@@ -91,14 +112,15 @@ enum SignInOutputParser {
             guard scalars[i] == "\u{1B}", scalars[i + 1] == "]" else { i += 1; continue }
             var j = i + 2
             var body = String.UnicodeScalarView()
+            var closed = false
             while j < scalars.count {
-                if scalars[j] == "\u{07}" { j += 1; break }
-                if scalars[j] == "\u{1B}", j + 1 < scalars.count, scalars[j + 1] == "\\" { j += 2; break }
+                if scalars[j] == "\u{07}" { j += 1; closed = true; break }
+                if scalars[j] == "\u{1B}", j + 1 < scalars.count, scalars[j + 1] == "\\" { j += 2; closed = true; break }
                 body.append(scalars[j])
                 j += 1
             }
             let parts = String(body).split(separator: ";", maxSplits: 2, omittingEmptySubsequences: false)
-            if parts.count == 3, parts[0] == "8", !parts[2].isEmpty {
+            if closed, parts.count == 3, parts[0] == "8", !parts[2].isEmpty {
                 targets.append(String(parts[2]))
             }
             i = j
@@ -108,7 +130,9 @@ enum SignInOutputParser {
 
     /// Every https URL in `text`, in order. A URL ends at whitespace, a control
     /// character or a quote or angle bracket; trailing punctuation is dropped.
-    static func httpsURLs(in text: String) -> [URL] {
+    /// With `endedOnly`, a URL running to the very end of `text` is left out,
+    /// because more of it may still be on its way.
+    static func httpsURLs(in text: String, endedOnly: Bool = false) -> [URL] {
         var urls: [URL] = []
         var rest = Substring(text)
         while let start = rest.range(of: "https://", options: .caseInsensitive) {
@@ -116,6 +140,7 @@ enum SignInOutputParser {
             let end = tail.firstIndex { ch in
                 ch.isWhitespace || ch.unicodeScalars.contains { $0.properties.generalCategory == .control } || "\"'<>`".contains(ch)
             } ?? tail.endIndex
+            if endedOnly, end == tail.endIndex { break }
             var token = String(tail[..<end])
             while let last = token.last, ".,;:!?)]}".contains(last) { token.removeLast() }
             if let url = httpsURL(token) { urls.append(url) }
@@ -142,6 +167,16 @@ enum SignInOutputParser {
     static func redirectsToCodeCallback(_ url: URL) -> Bool {
         guard let redirect = redirectURI(of: url), redirect.scheme?.lowercased() == "https" else { return false }
         return redirect.path.hasSuffix("/oauth/code/callback")
+    }
+
+    /// True for the compact sign-in link Claude Code 2.1.337 prints for another
+    /// device: an https `/oauth/authorize` address with a query but no
+    /// `redirect_uri` (the page fills in the code-callback redirect itself).
+    static func isCompactSignInLink(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", url.host != nil, url.path.hasSuffix("/oauth/authorize"),
+              let query = url.query, !query.isEmpty else { return false }
+        let names = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.map(\.name) ?? []
+        return !names.contains("redirect_uri")
     }
 
     /// A form of `url` that is safe to log: scheme, host and path, and where it
