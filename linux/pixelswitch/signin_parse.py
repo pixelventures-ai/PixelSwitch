@@ -3,11 +3,15 @@ the ``code#state`` shape, the gate, the classification of ``claude auth status``
 and the private folder holding the ``$BROWSER`` capture helper.
 
 Ports ``SignInOutputParser.swift``, ``SignInRules.swift`` and ``SignInLinkCapture.swift``
-(recon ``signin.md`` sections 2.8-2.10 and 3.2). Claude Code 2.1.280 prints, in order,
+(recon ``signin.md`` sections 2.8-2.10 and 3.2). Claude Code 2.1.280 printed, in order,
 ``Opening browser to sign in...``, ``If the browser didn't open, visit: <manual link>`` and the
-prompt ``Paste code here if prompted > `` with no newline. The manual link sends the browser
+prompt ``Paste code here if prompted > `` with no newline. That manual link sends the browser
 back to ``https://platform.claude.com/oauth/code/callback`` (a page that shows a code to paste
-back); the automatic link, handed to ``$BROWSER``, sends it back to ``http://localhost:<port>/callback``
+back). Claude Code 2.1.337 (seen 2026-12-06) prints the link on the line AFTER ``visit:``, and
+compact: ``https://claude.ai/oauth/authorize?<packed>`` with no ``redirect_uri`` (two characters
+packing the client and scopes, then the code_challenge); its ``CLAUDE_CODE_FULL_SIGN_IN_LINK``
+setting brings back the full link, still on its own line. Both shapes are read. The automatic
+link, handed to ``$BROWSER`` in full, sends the browser back to ``http://localhost:<port>/callback``
 served by the CLI itself.
 
 Never log what these functions return: the query carries ``state`` and ``code_challenge``. Log
@@ -68,7 +72,8 @@ def strip_terminal_escapes(text: str) -> str:
 
 
 def hyperlink_targets(text: str) -> list[str]:
-    """The targets of OSC-8 hyperlinks (``ESC ] 8 ; params ; URI ST``), in order."""
+    """The targets of OSC-8 hyperlinks (``ESC ] 8 ; params ; URI ST``), in order. A sequence not
+    yet closed (its target may be cut short) is left out."""
     targets: list[str] = []
     i, n = 0, len(text)
     while i + 1 < n:
@@ -77,17 +82,20 @@ def hyperlink_targets(text: str) -> list[str]:
             continue
         j = i + 2
         body: list[str] = []
+        closed = False
         while j < n:
             if text[j] == "\x07":
                 j += 1
+                closed = True
                 break
             if text[j] == "\x1b" and j + 1 < n and text[j + 1] == "\\":
                 j += 2
+                closed = True
                 break
             body.append(text[j])
             j += 1
         parts = "".join(body).split(";", 2)
-        if len(parts) == 3 and parts[0] == "8" and parts[2]:
+        if closed and len(parts) == 3 and parts[0] == "8" and parts[2]:
             targets.append(parts[2])
         i = j
     return targets
@@ -105,9 +113,10 @@ def _https_url(token: str) -> str | None:
     return token
 
 
-def https_urls(text: str) -> list[str]:
+def https_urls(text: str, ended_only: bool = False) -> list[str]:
     """Every https URL in ``text``, in order. A URL ends at whitespace, a control character or a
-    quote or angle bracket; trailing punctuation is dropped."""
+    quote or angle bracket; trailing punctuation is dropped. With ``ended_only``, a URL running to
+    the very end of ``text`` is left out, because more of it may still be on its way."""
     urls: list[str] = []
     rest = text
     lowered = rest.lower()
@@ -121,6 +130,8 @@ def https_urls(text: str) -> list[str]:
             if ch.isspace() or unicodedata.category(ch) == "Cc" or ch in "\"'<>`":
                 end = index
                 break
+        if ended_only and end == len(tail):
+            break
         token = tail[:end]
         while token and token[-1] in ".,;:!?)]}":
             token = token[:-1]
@@ -171,20 +182,47 @@ def redirects_to_code_callback(url: str) -> bool:
     return parts.scheme.lower() == "https" and parts.path.endswith("/oauth/code/callback")
 
 
+def is_compact_sign_in_link(url: str) -> bool:
+    """True for the compact sign-in link Claude Code 2.1.337 prints for another device: an https
+    ``/oauth/authorize`` address with a query but no ``redirect_uri`` (the page fills in the
+    code-callback redirect itself)."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    if parts.scheme.lower() != "https" or not parts.hostname or not parts.path.endswith("/oauth/authorize"):
+        return False
+    if not parts.query:
+        return False
+    return all(unquote(item.partition("=")[0]) != "redirect_uri" for item in parts.query.split("&"))
+
+
 def manual_link(output: str) -> str | None:
-    """The manual (code-callback) link: the sign-in URL on the ``visit:`` line (one with a
-    ``redirect_uri`` that is not localhost), else the first https URL anywhere whose
-    ``redirect_uri`` is a ``/oauth/code/callback`` URL."""
+    """The manual (code-callback) link, from output that may still be arriving. Only a link already
+    ended (by a newline, a space or a closed hyperlink) is taken, so a link split across two reads
+    is never shown cut short. First the sign-in link after ``visit:``, on that line or else the next
+    line that has text: a full link whose ``redirect_uri`` is not localhost, or a compact one.
+    Failing that, the first such link anywhere whose ``redirect_uri`` is a ``/oauth/code/callback``
+    URL, or that is compact."""
     visible = strip_terminal_escapes(output)
-    for line in visible.splitlines():
+    # Only lines already ended by a newline; the last, unfinished one may still grow.
+    cut = max(visible.rfind("\n"), visible.rfind("\r"))
+    lines = [line for line in visible[:cut + 1].splitlines() if line] if cut >= 0 else []
+    for index, line in enumerate(lines):
         marker = line.lower().find("visit:")
         if marker < 0:
             continue
-        for url in https_urls(line[marker + len("visit:"):]):
-            if redirect_uri(url) is not None and not redirects_to_localhost(url):
+        nearby = https_urls(line[marker + len("visit:"):])
+        if not nearby:
+            following = next((later for later in lines[index + 1:] if later.strip()), None)
+            if following is not None:
+                nearby = https_urls(following)
+        for url in nearby:
+            if is_compact_sign_in_link(url) or (redirect_uri(url) is not None and not redirects_to_localhost(url)):
                 return url
-    candidates = [u for u in (_https_url(t) for t in hyperlink_targets(output)) if u is not None] + https_urls(visible)
-    return next((u for u in candidates if redirects_to_code_callback(u)), None)
+    candidates = ([u for u in (_https_url(t) for t in hyperlink_targets(output)) if u is not None]
+                  + https_urls(visible, ended_only=True))
+    return next((u for u in candidates if redirects_to_code_callback(u) or is_compact_sign_in_link(u)), None)
 
 
 def automatic_link(capture_file: str) -> str | None:
