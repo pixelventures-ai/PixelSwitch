@@ -17,6 +17,9 @@ enum SettingKey: String, CaseIterable, Sendable {
     case autoSwitchStrategy = "autoSwitch.strategy"
     case autoSwitchDrainEarly = "autoSwitch.drainEarly"
     case autoSwitchDrainWithinHours = "autoSwitch.drainWithinHours"
+    /// 2.6: "Use accounts with a 5-hour limit first" and its highest 5-hour use.
+    case autoSwitchSessionFirst = "autoSwitch.sessionFirst"
+    case autoSwitchSessionFirstMaxUse = "autoSwitch.sessionFirstMaxUse"
     case maskEmailAddresses = "maskEmailAddresses"
     case colorCodeAccounts = "colorCodeAccounts"
     case appLanguage = "appLanguage"
@@ -53,7 +56,7 @@ enum SettingKey: String, CaseIterable, Sendable {
         switch self {
         case .refreshInterval: return .choice([15, 30, 60, 300, 600].map(JSONValue.number))
         case .transcriptLookbackHours: return .choice([24, 72, 168, 720, 0].map(JSONValue.number))
-        case .autoSwitchEnabled, .autoSwitchOnFable, .autoSwitchDrainEarly, .maskEmailAddresses,
+        case .autoSwitchEnabled, .autoSwitchOnFable, .autoSwitchDrainEarly, .autoSwitchSessionFirst, .maskEmailAddresses,
              .colorCodeAccounts, .launchAtLogin, .menuBarShowsHeadIcon, .menuBarCustomizesLimitBarColors, .autoUpdate:
             return .bool
         case .autoSwitchThreshold: return .number(AutoSwitchSettings.thresholdRange, step: 1)
@@ -61,6 +64,7 @@ enum SettingKey: String, CaseIterable, Sendable {
             return .numberOrDefault(AutoSwitchSettings.thresholdRange, step: 1)
         case .autoSwitchStrategy: return .choice(AutoSwitchStrategy.allCases.map { .string($0.rawValue) })
         case .autoSwitchDrainWithinHours: return .number(AutoSwitchSettings.drainHoursRange, step: 1)
+        case .autoSwitchSessionFirstMaxUse: return .number(AutoSwitchSettings.sessionFirstMaxUseRange, step: 1)
         case .appLanguage: return .choice(["auto", "en", "zh-Hans", "ja", "de", "fr"].map(JSONValue.string))
         case .menuBarModules: return .list(MenuBarModule.allCases.map(\.rawValue))
         case .menuBarColorSession, .menuBarColorWeekly, .menuBarColorFable, .menuBarColorLowRemaining: return .color

@@ -99,6 +99,9 @@ private func trigger19(_ trigger: AutoSwitchEngine.Trigger) -> AutoSwitchEngine1
     case .threshold: return .threshold
     case .drainEarly: return .drainEarly
     case .noSubscription: return .noSubscription
+    // 2.6: planned only with "Use accounts with a 5-hour limit first" on, which
+    // the 1.9 engine never had and the oracle comparisons never turn on.
+    case .sessionFirst: return .threshold
     }
 }
 

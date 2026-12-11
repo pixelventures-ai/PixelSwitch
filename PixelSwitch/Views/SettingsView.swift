@@ -27,6 +27,8 @@ struct SettingsView: View {
     @AppStorage(AutoSwitchSettings.strategyKey) private var autoSwitchStrategy: AutoSwitchStrategy = .mostRoom
     @AppStorage(AutoSwitchSettings.drainEarlyKey) private var autoSwitchDrainEarly = true
     @AppStorage(AutoSwitchSettings.drainWithinHoursKey) private var autoSwitchDrainWithinHours = AutoSwitchSettings.fallbackDrainWithinHours
+    @AppStorage(AutoSwitchSettings.sessionFirstKey) private var autoSwitchSessionFirst = false
+    @AppStorage(AutoSwitchSettings.sessionFirstMaxUseKey) private var autoSwitchSessionFirstMaxUse = AutoSwitchSettings.fallbackSessionFirstMaxUse
     @AppStorage("transcriptLookbackHours") private var transcriptLookbackHours = 24
     @State private var launchAtLogin = false
     /// The tab last opened. An unknown stored value (an older or newer build's) falls back to General.
@@ -137,6 +139,16 @@ struct SettingsView: View {
                                 .foregroundStyle(.textSecondary)
                         }
                     }
+                    Toggle("Use accounts with a 5-hour limit first", isOn: $autoSwitchSessionFirst)
+                    if autoSwitchSessionFirst {
+                        Stepper(value: $autoSwitchSessionFirstMaxUse, in: AutoSwitchSettings.sessionFirstMaxUseRange, step: 5) {
+                            Text("Only if its 5-hour use is at most \(Int(autoSwitchSessionFirstMaxUse))%")
+                                .monospacedDigit()
+                        }
+                    }
+                    Text("While you're on an Ultra account, which has no 5-hour limit, PixelSwitch moves you to an account that has one (such as Pro) as soon as it has room again, usually right after its 5-hour limit resets. When it leaves any account, it tries those accounts before an Ultra one. An account whose 5-hour use is above this number is left to reset first.")
+                        .font(.caption)
+                        .foregroundStyle(.textSecondary)
                     Text("When the active account's 5-hour, weekly or Fable usage reaches its threshold, PixelSwitch switches to another account that is under its own threshold (at least a point under) and is not Manual only. Turn off the Fable switch above to leave Fable as a reading only, while the 5-hour and weekly limits keep switching. Checked on every refresh; a 5-minute cooldown prevents rapid flip-flopping.")
                         .font(.caption)
                         .foregroundStyle(.textSecondary)

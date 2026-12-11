@@ -321,7 +321,7 @@ class UsageAndSettingsTests(unittest.TestCase):
         t = self.t
         everything = t.result("settings.get")["settings"]
         self.assertEqual(set(everything), set(catalog.NAMES))
-        self.assertEqual(len(everything), 24, "the 22 keys of 1.9 and the two window defaults")
+        self.assertEqual(len(everything), 26, "the 22 keys of 1.9, the two window defaults and the two 2.6 keys")
         one = t.result("settings.get", {"key": "AUTOSWITCH.strategy"})["settings"]
         self.assertEqual(one, {"autoSwitch.strategy": "mostRoom"})
         error = t.error("settings.get", {"key": "volume"})

@@ -10,6 +10,15 @@ implementation that is not committed.
 **Nobody edits this file after lane V.** A case you believe is wrong is reported to the orchestrator with your reasoning;
 you never change the file to make a harness pass.
 
+## `session-first-vectors.json` (2.6)
+
+A second, smaller file for "Use accounts with a 5-hour limit first", run by `Tests/UnitTests/SessionFirstTests.swift`
+and `linux/tests/test_session_first.py`. Same case shape as above with three differences: `settings.sessionFirst` is
+`{"maxSessionUse": number}` or `null` (off), every account carries `hasSessionLimit` (false for an Ultra account),
+`settings` has no `drainEarly` or `drainWithinHours` (early drain is off), and `expect` holds only `plan`. The rules
+it checks are in `AutoSwitchEngine.planWindowed`'s documentation. Unlike `autoswitch-vectors.json` it may grow: add a
+case when the rule changes, never change an expected plan to make one engine pass.
+
 ## File shape
 
 ```

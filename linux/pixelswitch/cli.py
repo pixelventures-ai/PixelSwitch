@@ -396,6 +396,7 @@ SETTING_KEY_NAMES = (
     "refreshInterval", "transcriptLookbackHours",
     "autoSwitch.enabled", "autoSwitch.threshold", "autoSwitch.sessionThreshold", "autoSwitch.weeklyThreshold",
     "autoSwitch.onFable", "autoSwitch.strategy", "autoSwitch.drainEarly", "autoSwitch.drainWithinHours",
+    "autoSwitch.sessionFirst", "autoSwitch.sessionFirstMaxUse",
     "maskEmailAddresses", "colorCodeAccounts", "appLanguage", "launchAtLogin",
     "menuBar.showsHeadIcon", "menuBar.modules", "menuBar.customizesLimitBarColors",
     "menuBar.color.session", "menuBar.color.weekly", "menuBar.color.fable", "menuBar.color.lowRemaining",

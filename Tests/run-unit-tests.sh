@@ -27,6 +27,7 @@ swiftc -swift-version 6 \
   Tests/UnitTests/AutoSwitchRulesTests.swift \
   Tests/UnitTests/ConformanceTests.swift \
   Tests/UnitTests/TwoWindowTests.swift \
+  Tests/UnitTests/SessionFirstTests.swift \
   Tests/UnitTests/LoginSafetyTests.swift \
   Tests/UnitTests/RemovalAndBackupTests.swift \
   Tests/UnitTests/Engine19Oracle.swift \

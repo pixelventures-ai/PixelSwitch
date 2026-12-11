@@ -206,9 +206,11 @@ private func kind(_ response: RPCResponse?) -> String? { response?.error.map { C
 
 @MainActor private func runSplitSettingsTests() {
     func norm(_ key: SettingKey, _ value: JSONValue) -> JSONValue? { try? key.normalize(value) }
-    check(SettingKey.allCases.count == 24 && SettingKey.autoSwitchSessionThreshold.rawValue == "autoSwitch.sessionThreshold"
-          && SettingKey.autoSwitchWeeklyThreshold.rawValue == "autoSwitch.weeklyThreshold",
-          "settings: 24 keys, the two new ones are autoSwitch.sessionThreshold and autoSwitch.weeklyThreshold")
+    check(SettingKey.allCases.count == 26 && SettingKey.autoSwitchSessionThreshold.rawValue == "autoSwitch.sessionThreshold"
+          && SettingKey.autoSwitchWeeklyThreshold.rawValue == "autoSwitch.weeklyThreshold"
+          && SettingKey.autoSwitchSessionFirst.rawValue == "autoSwitch.sessionFirst"
+          && SettingKey.autoSwitchSessionFirstMaxUse.rawValue == "autoSwitch.sessionFirstMaxUse",
+          "settings: 26 keys; 2.0 added autoSwitch.sessionThreshold and autoSwitch.weeklyThreshold, 2.6 autoSwitch.sessionFirst and autoSwitch.sessionFirstMaxUse")
     for key in [SettingKey.autoSwitchSessionThreshold, .autoSwitchWeeklyThreshold] {
         check(norm(key, .number(72.4)) == .number(72) && norm(key, .string("85")) == .number(85) && norm(key, .number(100)) == .number(100)
               && norm(key, .number(50)) == .number(50), "settings: \(key.rawValue) takes whole numbers from 50 to 100")

@@ -779,7 +779,9 @@ private func planMember(_ source: String, startingAt signature: String) -> Strin
     check(widget.contains("hasSessionLimit: account.hasSessionLimit"), "ultra pins: the widget file carries the flag")
 
     // The engine, the conformance vectors and the Linux port are not touched.
-    check(!engine.contains("hasSessionLimit") && !engine.contains("AccountPlan"), "ultra pins: the engine knows nothing of plans: it already copes with a missing session window")
+    // 2.6: "Use accounts with a 5-hour limit first" hands the engine a closure that says whether an
+    // account has a 5-hour limit; the engine still never reads a plan or an account's flag itself.
+    check(!engine.contains(".hasSessionLimit") && !engine.contains("AccountPlan"), "ultra pins: the engine knows nothing of plans: it already copes with a missing session window, and since 2.6 is only told which accounts have a 5-hour limit")
 
     // Views the harness cannot compile.
     let strip = planSource("PixelSwitch/Views/MenuBarStripView.swift")
