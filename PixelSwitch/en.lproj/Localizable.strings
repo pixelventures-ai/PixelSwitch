@@ -223,7 +223,7 @@
 "Switches before the active account reaches its threshold when another account's weekly quota resets within this many hours, sooner than the active account's, and that account still has room." = "Switches before the active account reaches its threshold when another account's weekly quota resets within this many hours, sooner than the active account's, and that account still has room.";
 /* 2.6: Use accounts with a 5-hour limit first */
 "Use accounts with a 5-hour limit first" = "Use accounts with a 5-hour limit first";
-"Only if its 5-hour use is at most %lld%%" = "Only if its 5-hour use is at most %lld%%";
+"Only if its 5-hour use is at most" = "Only if its 5-hour use is at most";
 "While you're on an Ultra account, which has no 5-hour limit, PixelSwitch moves you to an account that has one (such as Pro) as soon as it has room again, usually right after its 5-hour limit resets. When it leaves any account, it tries those accounts before an Ultra one. An account whose 5-hour use is above this number is left to reset first." = "While you're on an Ultra account, which has no 5-hour limit, PixelSwitch moves you to an account that has one (such as Pro) as soon as it has room again, usually right after its 5-hour limit resets. When it leaves any account, it tries those accounts before an Ultra one. An account whose 5-hour use is above this number is left to reset first.";
 
 /* Settings → Accounts (1.2) */

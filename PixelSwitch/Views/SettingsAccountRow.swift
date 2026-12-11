@@ -96,6 +96,8 @@ struct SettingsAccountRow: View {
 
     /// 1–99, nil = none.
     var priority: Int?
+    /// 2.7: how many accounts there are, so the Priority menu offers a number for each.
+    var accountCount = AccountOrder.priorityMenuMinimum
     /// The account's own limit for each window; nil = follows its default.
     var sessionOwn: Double?
     var weeklyOwn: Double?
@@ -431,7 +433,7 @@ struct SettingsAccountRow: View {
                 Menu {
                     Button("None") { choosePriority(nil) }
                     Divider()
-                    ForEach(1...9, id: \.self) { number in
+                    ForEach(1...AccountOrder.priorityMenuMaximum(accountCount: accountCount, current: shownPriority), id: \.self) { number in
                         Button { choosePriority(number) } label: { Text(verbatim: "P\(number)") }
                     }
                 } label: {

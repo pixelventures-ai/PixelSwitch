@@ -141,9 +141,16 @@ struct SettingsView: View {
                     }
                     Toggle("Use accounts with a 5-hour limit first", isOn: $autoSwitchSessionFirst)
                     if autoSwitchSessionFirst {
-                        Stepper(value: $autoSwitchSessionFirstMaxUse, in: AutoSwitchSettings.sessionFirstMaxUseRange, step: 5) {
-                            Text("Only if its 5-hour use is at most \(Int(autoSwitchSessionFirstMaxUse))%")
-                                .monospacedDigit()
+                        // 2.7: a slider, like the Session and Weekly defaults above (founder, 2026-12-10).
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Text("Only if its 5-hour use is at most")
+                                Spacer()
+                                Text("\(Int(autoSwitchSessionFirstMaxUse))%")
+                                    .monospacedDigit()
+                                    .foregroundStyle(.textSecondary)
+                            }
+                            Slider(value: $autoSwitchSessionFirstMaxUse, in: AutoSwitchSettings.sessionFirstMaxUseRange, step: 1)
                         }
                     }
                     Text("While you're on an Ultra account, which has no 5-hour limit, PixelSwitch moves you to an account that has one (such as Pro) as soon as it has room again, usually right after its 5-hour limit resets. When it leaves any account, it tries those accounts before an Ultra one. An account whose 5-hour use is above this number is left to reset first.")

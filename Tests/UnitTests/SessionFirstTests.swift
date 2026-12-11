@@ -10,6 +10,28 @@ import Foundation
     runSessionFirstSequenceTests()
     runSessionFirstSettingsTests()
     runSessionFirstSourcePins()
+    runPriorityMenuTests()
+}
+
+// MARK: - 2.7: a Priority number for every account
+
+@MainActor private func runPriorityMenuTests() {
+    typealias O = AccountOrder
+    check(O.priorityMenuMaximum(accountCount: 3) == 9 && O.priorityMenuMaximum(accountCount: 9) == 9,
+          "priority menu: nine accounts or fewer still get P1 to P9")
+    check(O.priorityMenuMaximum(accountCount: 10) == 10 && O.priorityMenuMaximum(accountCount: 14) == 14,
+          "priority menu: a tenth account and on get their own number (founder, 2026-12-10)")
+    check(O.priorityMenuMaximum(accountCount: 4, current: 23) == 23 && O.priorityMenuMaximum(accountCount: 4, current: 120) == 9,
+          "priority menu: an account's own number is always in the menu; one past 99 is not a number")
+    check(O.priorityMenuMaximum(accountCount: 150) == 99, "priority menu: never past 99")
+    guard let row = try? String(contentsOfFile: "PixelSwitch/Views/SettingsAccountRow.swift", encoding: .utf8),
+          let tab = try? String(contentsOfFile: "PixelSwitch/Views/SettingsAccountsTab.swift", encoding: .utf8) else {
+        check(false, "priority menu: the Settings row and tab are readable")
+        return
+    }
+    check(row.contains("ForEach(1...AccountOrder.priorityMenuMaximum(accountCount: accountCount, current: shownPriority)")
+          && !row.contains("ForEach(1...9,") && tab.contains("accountCount: appState.accounts.count,"),
+          "priority menu: Settings → Accounts offers one number per account")
 }
 
 // MARK: - The shared vectors
@@ -219,6 +241,8 @@ private func sessionFirstProblems(_ vector: [String: Any]) -> [String] {
           "session first: AppState plans with the setting and verifies the chosen account by the same rule")
     check(view.contains("Toggle(\"Use accounts with a 5-hour limit first\", isOn: $autoSwitchSessionFirst)")
           && view.contains("@AppStorage(AutoSwitchSettings.sessionFirstKey)")
-          && view.contains("@AppStorage(AutoSwitchSettings.sessionFirstMaxUseKey)"),
-          "session first: Settings → General has the switch and its number")
+          && view.contains("@AppStorage(AutoSwitchSettings.sessionFirstMaxUseKey)")
+          && view.contains("Slider(value: $autoSwitchSessionFirstMaxUse, in: AutoSwitchSettings.sessionFirstMaxUseRange, step: 1)")
+          && !view.contains("Stepper(value: $autoSwitchSessionFirstMaxUse"),
+          "session first: Settings → General has the switch and its number on a slider, like the Session and Weekly defaults (2.7)")
 }

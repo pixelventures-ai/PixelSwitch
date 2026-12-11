@@ -111,7 +111,9 @@ class WindowTests(unittest.TestCase):
         snap.accounts[0].update(priority=23, threshold=73, effectiveThreshold=73, effectiveSessionThreshold=73, effectiveWeeklyThreshold=73)
         window, link = self.make(snap)
         a = self.card(window, A)
-        self.assertEqual(a.priority_control.dropdown.get_selected(), 10)
+        # 2.7: the menu runs far enough to hold the account's own number (None, P1 ... P23).
+        self.assertEqual(a.priority_control.dropdown.get_selected(), 23)
+        self.assertEqual(a.priority_control.dropdown.get_model().get_n_items(), 24)
         self.assertEqual(a.priority_control.spin.get_value(), 23)
         self.assertEqual(a.session_limit.spin.get_value(), 73)
         self.assertIn(73, a.session_limit._numbers)
