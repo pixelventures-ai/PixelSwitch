@@ -22,9 +22,19 @@ DEFAULT_THRESHOLD = 90.0
 #: The Session and Weekly menus (AccountRowThresholds.choices): 10 to 40 in 10s, then 50 to 100 in 5s.
 #: A spin button beside a custom value reaches every whole number from 1 to 100.
 LIMIT_CHOICES: tuple[int, ...] = (10, 20, 30, 40) + tuple(range(50, 101, 5))
-#: The Priority menu offers P1 to P9; the spin button reaches 1 to 99.
+#: The Priority menu offers at least P1 to P9 (2.7: one number per account past nine); the spin button reaches 1 to 99.
 PRIORITY_MENU: tuple[int, ...] = tuple(range(1, 10))
 PRIORITY_RANGE = (1, 99)
+
+
+def priority_menu(account_count: int, current: int | None = None) -> tuple[int, ...]:
+    """2.7 (``AccountOrder.priorityMenuMaximum``): P1 up to one number per account, never fewer than
+    :data:`PRIORITY_MENU`, never past 99, and always holding the number an account already has."""
+    highest = max(len(PRIORITY_MENU), account_count, current if isinstance(current, int) and not isinstance(current, bool)
+                  and PRIORITY_RANGE[0] <= current <= PRIORITY_RANGE[1] else 0)
+    return tuple(range(1, min(PRIORITY_RANGE[1], highest) + 1))
+
+
 DEFAULT_RANGE = (50, 100)
 DRAIN_HOURS_RANGE = (1, 72)
 #: 2.6: "Use accounts with a 5-hour limit first": the highest 5-hour use, in percent.

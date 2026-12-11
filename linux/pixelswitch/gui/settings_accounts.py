@@ -148,7 +148,7 @@ class AccountCard(Adw.PreferencesGroup):
             self.retry_button.set_visible(bool(message) and model.can_retry(info))
 
             defaults = snapshot.defaults
-            self.priority_control.update(info.get("priority"))
+            self.priority_control.update(info.get("priority"), len(snapshot.accounts))
             self.session_limit.update(info, defaults)
             self.weekly_limit.update(info, defaults)
             self.session_limit_row.set_subtitle(model.limit_menu_label(info, "session", defaults))

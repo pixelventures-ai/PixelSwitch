@@ -150,7 +150,8 @@ class _HoldsWhilePointed:
 
 
 class PriorityControl(_HoldsWhilePointed, Gtk.Box):
-    """None or P1 to P9 in a menu, and a number 1 to 99 beside it once there is one."""
+    """None or P1 up to one number per account (at least P9) in a menu, and a number 1 to 99 beside it once
+    there is one."""
 
     def __init__(self, on_change: Callable[[int | None], None]) -> None:
         super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, valign=Gtk.Align.CENTER)
@@ -170,10 +171,10 @@ class PriorityControl(_HoldsWhilePointed, Gtk.Box):
         self.append(self.spin)
         self._watch_pointer()
 
-    def update(self, priority: int | None) -> None:
+    def update(self, priority: int | None, account_count: int = 0) -> None:
         self._updating = True
         try:
-            numbers = list(model.PRIORITY_MENU)
+            numbers = list(model.priority_menu(account_count, priority))
             if priority is not None and priority not in numbers:
                 numbers.append(priority)
             strings = ["None"] + [f"P{n}" for n in numbers]

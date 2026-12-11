@@ -242,5 +242,19 @@ class AccountPlanTests(unittest.TestCase):
         self.assertNotIn("sk-ant", account_plan.tier_from_login(credential, None))
 
 
+class PriorityMenuTests(unittest.TestCase):
+    """2.7: the Priority menu offers a number for every account (``AccountOrder.priorityMenuMaximum``)."""
+
+    def test_the_menu(self):
+        from pixelswitch.gui import model
+        self.assertEqual(model.priority_menu(3), tuple(range(1, 10)))
+        self.assertEqual(model.priority_menu(10)[-1], 10)
+        self.assertEqual(model.priority_menu(14)[-1], 14)
+        self.assertEqual(model.priority_menu(4, 23)[-1], 23)
+        self.assertEqual(model.priority_menu(4, 120)[-1], 9)
+        self.assertEqual(model.priority_menu(4, True)[-1], 9)
+        self.assertEqual(model.priority_menu(150)[-1], 99)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,18 @@ enum AccountOrder {
     /// The priority numbers an account may carry.
     static let priorityRange = 1...99
 
+    /// The fewest numbers the Settings Priority menu offers (P1 to P9, as before 2.7).
+    static let priorityMenuMinimum = 9
+
+    /// 2.7: the highest number the Settings Priority menu offers. One per account, so
+    /// every account can have its own number (founder, 2026-12-10: "you can only set
+    /// priority up to 9 accounts. There's no 10th account option"), never fewer than
+    /// nine, never past 99, and always far enough to hold the number an account
+    /// already has.
+    static func priorityMenuMaximum(accountCount: Int, current: Int? = nil) -> Int {
+        min(priorityRange.upperBound, max(priorityMenuMinimum, accountCount, validPriority(current) ?? 0))
+    }
+
     /// `priority` if it is a number a user may set, else nil.
     static func validPriority(_ priority: Int?) -> Int? {
         guard let priority, priorityRange.contains(priority) else { return nil }

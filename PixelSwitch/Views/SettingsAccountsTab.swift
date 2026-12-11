@@ -128,6 +128,7 @@ struct SettingsAccountsTab: View {
             resetNote: weeklyReset(for: account),
             manualNote: autoSwitchEnabled && account.isActive && isManualOnly(account) ? manualNote(for: account) : nil,
             priority: AccountOrder.validPriority(account.priority),
+            accountCount: appState.accounts.count,
             sessionOwn: AccountRowThresholds.own(.session, of: account),
             weeklyOwn: AccountRowThresholds.own(.weekly, of: account),
             manualOnly: isManualOnly(account),

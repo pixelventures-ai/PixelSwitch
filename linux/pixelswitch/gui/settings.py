@@ -121,7 +121,7 @@ class GeneralPage(Adw.PreferencesPage):
                                    lambda *_a: self._set("autoSwitch.sessionFirst", self.session_first.get_active()))
         auto.add(self.session_first)
         self.session_first_max = Adw.SpinRow.new_with_range(model.SESSION_FIRST_MAX_USE_RANGE[0],
-                                                            model.SESSION_FIRST_MAX_USE_RANGE[1], 5)
+                                                            model.SESSION_FIRST_MAX_USE_RANGE[1], 1)
         self.session_first_max.set_title("Only if its 5-hour use is at most")
         self.session_first_max.set_subtitle("Percent used")
         self.session_first_max.set_use_markup(False)
