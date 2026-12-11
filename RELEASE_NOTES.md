@@ -1,13 +1,15 @@
-## PixelSwitch 2.5
+## PixelSwitch 2.6
 
-### Fixed
+### New
 
-- **"Signing in on another device?" works again.** In the Sign in to Claude window, the other-device link never showed up, so **Copy link** stayed greyed out, there was no way to paste a code, and the window sat at "Waiting for you to sign in in a browser…". The cause: Claude Code 2.1.337 changed how it prints that link (it now puts it on the next line, in a shorter form), and PixelSwitch was still looking for the old one. PixelSwitch now reads both the new and the old form, so Copy link and the code box come back whichever Claude Code you have.
-- The other link in that window, for signing in with a browser on this Mac, was never affected.
+- **Use accounts with a 5-hour limit first.** Ultra accounts have no 5-hour limit, so until now auto-switch kept you on an Ultra account until its week ran out, while your Pro accounts' 5-hour limits reset unused. Turn this on in **Settings → General → Auto-switch** and PixelSwitch moves you off the Ultra account to an account that has a 5-hour limit (Pro, Max 5x) as soon as that account has room again, usually right after its 5-hour limit resets. Whenever it leaves any account, it now tries those accounts before an Ultra one.
+- **Only if its 5-hour use is at most…** (50% unless you change it): PixelSwitch won't move you to an account that is already past this much of its 5 hours. It leaves that account to reset first and uses an Ultra account meanwhile.
+- The account it moves you to is always under its own limits, so it never moves you straight back. It's off until you turn it on, so nothing changes for you until then.
+- From the command line or MCP: `pixelswitch settings set autoSwitch.sessionFirst on` and `pixelswitch settings set autoSwitch.sessionFirstMaxUse 70`.
 
 ### Linux
 
-The Linux version gets the same sign-in fix. It updates itself from these releases (each update is checked against PixelSwitch's signing key before it is installed).
+The Linux version gets the same setting, in its Settings window and on the command line. It updates itself from these releases (each update is checked against PixelSwitch's signing key before it is installed).
 
 For Ubuntu 24.04 or 26.04 with GNOME (Python 3.12 or later), install in one line:
 
@@ -18,11 +20,11 @@ curl -fsSL https://github.com/BespokeWoodcraftStudio/PixelSwitch/releases/latest
 Or check the installer first:
 
 ```
-curl -fsSLO https://github.com/BespokeWoodcraftStudio/PixelSwitch/releases/download/v2.5/install-linux.sh
+curl -fsSLO https://github.com/BespokeWoodcraftStudio/PixelSwitch/releases/download/v2.6/install-linux.sh
 sha256sum install-linux.sh   # must print 31bdbeeb70388cf40da5797b881455ef0f7c1489e66ebbb4e07c5b9de03247a0
 bash install-linux.sh
 ```
 
 Your accounts, settings and saved logins carry over as they are.
 
-**Full Changelog**: https://github.com/BespokeWoodcraftStudio/PixelSwitch/compare/v2.4...v2.5
+**Full Changelog**: https://github.com/BespokeWoodcraftStudio/PixelSwitch/compare/v2.5...v2.6
