@@ -57,21 +57,30 @@ in `docs/credits-on-cards/decisions.md`.
 
 ## Current phase
 
-Phase 1 (setup) done. Phase 2 (research) in progress.
+Phase 4: waiting on the founder. The mockup `docs/credits-on-cards/mockup/cards-proposed.png` was sent to him on
+2026-12-11 with four questions (end of `docs/credits-on-cards/plan.md`). Do not write app code until he answers.
+When he answers: record it verbatim in `docs/credits-on-cards/decisions.md`, change the mockup if asked
+(`render_mockup.py`, needs `pip install cairosvg`; cloud sessions cannot download Playwright browsers), then
+follow "Build steps" in `plan.md`.
 
 ## Done
 
 - [x] Worktree `.claude/worktrees/account-credits`, branch `feature/account-credits`, this file.
+- [x] Research -> `docs/credits-on-cards/research.md`. Key facts: usage comes from `GET /api/oauth/usage`;
+      Fable/full resets are its `cedar_ember` block, but on 2026-11-19 the server hid them from PixelSwitch
+      ("surface"); the Duet credit's field is unknown (likely `promo_credits` or similar, null when last seen).
+- [x] Read-only probe script for the Mac -> `docs/credits-on-cards/probe/probe-usage-shape.py` (not run yet).
+- [x] Plan and card redesign -> `docs/credits-on-cards/plan.md`.
+- [x] Mockup -> `docs/credits-on-cards/mockup/cards-proposed.png` (+ `.svg`, `render_mockup.py`).
 
 ## Next
 
-- [ ] Research: how PixelSwitch reads usage today (endpoint, fields, models, card view) -> `docs/credits-on-cards/research.md`
-- [ ] Research: where credit / reset / 24-hour data could come from, and what is unknown -> same file
-- [ ] Plan + card redesign that stays compact as more credit types appear -> `docs/credits-on-cards/plan.md`
-- [ ] HTML mockup rendered to PNG -> `docs/credits-on-cards/mockup/`
-- [ ] Report to the founder with the PNG; wait for approval
-- [ ] (after approval) Build, test, release per AGENTS.md
+- [ ] Founder approves the layout or asks for changes (record verbatim in `decisions.md`).
+- [ ] On his Mac, with his OK: run the probe, commit `probe/results-<date>.md`, update `research.md` and `plan.md`
+      with the real field names and whether resets are visible to PixelSwitch.
+- [ ] Build per `plan.md` "Build steps" (test-first; Mac then Linux), hand-check page, release per AGENTS.md.
 
 ## Open questions
 
-(none yet)
+See the end of `docs/credits-on-cards/plan.md` (layout approval, grey chip for held-but-unusable resets,
+fallback if resets stay hidden, OK to run the probe).
