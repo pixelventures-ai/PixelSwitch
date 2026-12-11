@@ -893,6 +893,13 @@ final class AppState: ObservableObject {
         return AutoSwitchSettings.effectiveRule(for: stored, defaults: windowDefaults)
     }
 
+    /// Whether `account` has a 5-hour limit (false for Ultra), read from
+    /// `accounts` by id like `windowRule(for:)`, so a stale copy still gets the
+    /// plan saved most recently. "Use accounts with a 5-hour limit first" reads it.
+    func hasSessionLimit(_ account: Account) -> Bool {
+        (accounts.first(where: { $0.id == account.id }) ?? account).hasSessionLimit
+    }
+
     /// Where auto-switch moves the user off `account`, per window.
     func leaveAt(for account: Account) -> AutoSwitchEngine.WindowPair {
         AutoSwitchSettings.leaveAtPair(rule: windowRule(for: account), defaults: windowDefaults)
@@ -1792,6 +1799,7 @@ final class AppState: ObservableObject {
         let drainWithin = AutoSwitchSettings.drainWithinHours * 3600
         let watchFable = autoSwitchOnFable
         let defaults = windowDefaults
+        let sessionFirst = AutoSwitchSettings.sessionFirst()
         guard let plan = AutoSwitchEngine.planWindowed(
             active: active,
             candidates: candidates,
@@ -1805,7 +1813,9 @@ final class AppState: ObservableObject {
             watchFable: watchFable,
             strategy: strategy,
             drainEarly: drainEarly,
-            drainWithin: drainWithin
+            drainWithin: drainWithin,
+            hasSessionLimit: { [unowned self] in self.hasSessionLimit($0) },
+            sessionFirst: sessionFirst
         ) else {
             if leavingDeadLogin {
                 noteDeadLoginStayingPut(active)
@@ -1839,6 +1849,9 @@ final class AppState: ObservableObject {
         if trigger == .noSubscription {
             let why = leavingDeadLogin ? "needs sign-in (Claude Code signed it out)" : "has no active subscription"
             log.info("[autoSwitch] Rule \(ruleName), strategy \(strategy.rawValue): active \(active.id) \(why); \(ranked.count) candidate(s)\(relaxedNote)")
+        } else if trigger == .sessionFirst {
+            let most = sessionFirst.map { String(format: "%.0f", $0.maxSessionUse) } ?? "?"
+            log.info("[autoSwitch] Rule \(ruleName), strategy \(strategy.rawValue): active \(active.id) has no 5-hour limit, and an account with one has room (5-hour use at most \(most)%); \(ranked.count) candidate(s)")
         } else {
             let activeUtil: Double
             let onWhat: String
@@ -1878,7 +1891,8 @@ final class AppState: ObservableObject {
             guard let verified = AutoSwitchEngine.eligibleWindowed(
                 usage, limit: limit, trigger: trigger, rule: targetRule, relaxed: relaxed,
                 hysteresisPct: AutoSwitchEngine.hysteresis,
-                activeWeeklyReset: activeWeeklyReset, drainWithin: drainWithin, watchFable: watchFable
+                activeWeeklyReset: activeWeeklyReset, drainWithin: drainWithin, watchFable: watchFable,
+                sessionFirst: sessionFirst, candidateHasSessionLimit: hasSessionLimit(target)
             ) else {
                 if targetRule.manualOnly {
                     log.info("[autoSwitch] Candidate \(target.id) is manual only now; trying next")
@@ -1927,6 +1941,7 @@ final class AppState: ObservableObject {
         switch trigger {
         case .threshold: log.info("[autoSwitch] Threshold reached but no candidate verified; staying put")
         case .drainEarly: log.info("[autoSwitch] Early drain found no verified candidate; staying put")
+        case .sessionFirst: log.info("[autoSwitch] No account with a 5-hour limit verified; staying put")
         case .noSubscription:
             log.info(leavingDeadLogin
                      ? "[autoSwitch] The active account needs sign-in, and no candidate verified; staying put"

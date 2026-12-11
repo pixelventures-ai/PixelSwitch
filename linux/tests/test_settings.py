@@ -29,9 +29,28 @@ class KeyListTests(unittest.TestCase):
         self.assertEqual(len(sc.KEYS_1_9), 22)
 
     def test_the_two_new_keys_follow_the_threshold(self):
-        self.assertEqual(len(sc.KEYS), 24)
+        self.assertEqual(len(sc.KEYS), 26)
         self.assertEqual(sc.NAMES[3:6], ("autoSwitch.threshold", "autoSwitch.sessionThreshold", "autoSwitch.weeklyThreshold"))
-        self.assertEqual(len(set(sc.NAMES)), 24)
+        self.assertEqual(len(set(sc.NAMES)), 26)
+
+    def test_the_two_2_6_keys_follow_the_drain_window(self):
+        """2.6: "Use accounts with a 5-hour limit first" sits after autoSwitch.drainWithinHours, as on the Mac."""
+        at = sc.NAMES.index("autoSwitch.drainWithinHours")
+        self.assertEqual(sc.NAMES[at + 1:at + 3], ("autoSwitch.sessionFirst", "autoSwitch.sessionFirstMaxUse"))
+        self.assertIs(sc.read_setting({}, sc.named("autoSwitch.sessionFirst")), False)
+        self.assertEqual(sc.read_setting({}, sc.named("autoSwitch.sessionFirstMaxUse")), 50)
+        key = sc.named("autoSwitch.sessionFirstMaxUse")
+        self.assertEqual(sc.normalize(key, "70"), 70)
+        self.assertEqual(sc.normalize(key, 0), 0)
+        self.assertEqual(sc.normalize(key, 69.5), 70)
+        for bad in (-1, 101, "lots"):
+            with self.assertRaises(ControlError):
+                sc.normalize(key, bad)
+        self.assertEqual(sc.read_setting({"autoSwitchSessionFirstMaxUse": 250}, key), 100)
+        config = sc.read_auto_switch({})
+        self.assertIsNone(config.session_first)
+        config = sc.read_auto_switch({"autoSwitchSessionFirst": True, "autoSwitchSessionFirstMaxUse": 70})
+        self.assertEqual(config.session_first.max_session_use, 70)
 
     def test_keys_with_no_effect_on_linux(self):
         self.assertEqual(sorted(sc.NO_EFFECT_ON_LINUX), sorted(
@@ -257,7 +276,9 @@ class ReadingTests(unittest.TestCase):
         self.assertEqual(got["claude.binaryPath"], "")
         self.assertIs(got["updates.automatic"], True)
         self.assertIs(got["launchAtLogin"], False)
-        self.assertEqual(len(got), 24)
+        self.assertIs(got["autoSwitch.sessionFirst"], False)
+        self.assertEqual(got["autoSwitch.sessionFirstMaxUse"], 50)
+        self.assertEqual(len(got), 26)
 
     def test_with_only_the_base_stored_both_window_keys_read_it(self):
         """Spec 2.1 test: only autoSwitchThreshold = 98 stored."""

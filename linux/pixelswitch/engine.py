@@ -39,6 +39,11 @@ FALLBACK_THRESHOLD = 90.0        # :488
 FALLBACK_DRAIN_WITHIN_HOURS = 24.0  # :490
 
 
+#: 2.6: "Use accounts with a 5-hour limit first": the highest 5-hour use it takes an account at.
+SESSION_FIRST_MAX_USE_RANGE = (0.0, 100.0)
+FALLBACK_SESSION_FIRST_MAX_USE = 50.0
+
+
 class Strategy(str, enum.Enum):
     """:5-15. ``my_order`` is shown as "Priority (lowest number first)" in 2.0 (D4)."""
 
@@ -60,6 +65,24 @@ class Trigger(str, enum.Enum):
     THRESHOLD = "threshold"
     DRAIN_EARLY = "drainEarly"
     NO_SUBSCRIPTION = "noSubscription"
+    #: 2.6: off an account with no 5-hour limit (Ultra) onto one that has room again.
+    SESSION_FIRST = "sessionFirst"
+
+
+@dataclass(frozen=True)
+class SessionFirst:
+    """2.6, "Use accounts with a 5-hour limit first" (``AutoSwitchEngine.SessionFirst``).
+
+    While on an account with no 5-hour limit (Ultra), move to an account that has one as soon
+    as it has room again; when leaving any account, try those accounts before an Ultra one; but
+    never take one first whose 5-hour use is over ``max_session_use``."""
+
+    max_session_use: float
+
+    def admits(self, session_use: float | None) -> bool:
+        """No reading counts as 0: an account with a 5-hour limit and no current reading has had
+        its window reset (a reading whose reset time has passed is dropped)."""
+        return (session_use if session_use is not None else 0.0) <= self.max_session_use
 
 
 # --- small numeric helpers ------------------------------------------------------------
@@ -210,6 +233,15 @@ def relaxed_rule(rule: Rule) -> Rule:
     if rule.manual_only:
         return rule
     return Rule(rule.session, max(rule.weekly, rule.session), False)
+
+
+def without_session_limit(rule: Rule) -> Rule:
+    """``WindowRule.withoutSessionLimit``: an account with no 5-hour limit (Ultra) is handed its
+    weekly number in both windows, so rule 9's relaxed pass cannot raise its weekly limit to a
+    hidden session number. Manual only stays Manual only."""
+    if rule.manual_only:
+        return rule
+    return Rule(rule.weekly, rule.weekly, False)
 
 
 def relaxed_defaults(defaults: Defaults) -> Defaults:
@@ -412,6 +444,8 @@ def eligible_utilization(
     watch_fable: bool = True,
     now: float,
     relaxed: bool = False,
+    session_first: SessionFirst | None = None,
+    candidate_has_session_limit: bool = True,
 ) -> Eligible | None:
     """:197-220. The one rule that decides whether a candidate may be switched to,
     for the rule that fired. ``plan`` ranks with it and the coordinator verifies the
@@ -433,6 +467,26 @@ def eligible_utilization(
         if limit != Limit.WINDOWS or active_weekly_reset is None:
             return None
         return drain_eligible_utilization(usage, rule, active_weekly_reset, drain_within, watch_fable, now)
+    if trigger == Trigger.SESSION_FIRST:
+        # 2.6: an account WITH a 5-hour limit, under its own limits by the threshold rule's room,
+        # whose 5-hour use is at most the setting's number (no reading counts as 0), and with
+        # Fable switching on, Fable under the weekly ceiling.
+        if limit != Limit.WINDOWS or session_first is None or not candidate_has_session_limit:
+            return None
+        cs = ceiling(rule.session, hysteresis)
+        cw = ceiling(rule.weekly, hysteresis)
+        if cs is None or cw is None:
+            return None
+        found = _eligible_on(usage, Limit.WINDOWS, cs, cw, now)
+        if found is None or not session_first.admits(found.session):
+            return None
+        if watch_fable:
+            f = fable_reading(usage, now)
+            if f is not None:
+                if f > cw:
+                    return None
+                return Eligible(found.session, found.weekly, f)
+        return found
     # NO_SUBSCRIPTION
     if limit != Limit.WINDOWS:
         return None
@@ -461,6 +515,7 @@ class _Ranked:
     room: float
     keeps_fable: bool
     reset_minute: float | None
+    group: int = 0
 
 
 def _room(rule: Rule, limit: Limit, found: Eligible) -> float:
@@ -494,6 +549,8 @@ def ranked_targets(
     watch_fable: bool,
     now: float,
     relaxed: bool = False,
+    has_session_limit: Callable[[Any], bool] = lambda account: True,
+    session_first: SessionFirst | None = None,
 ) -> list[Any]:
     """Rank the accounts worth switching to for one limit and rule, best first (:363-437).
 
@@ -515,9 +572,11 @@ def ranked_targets(
         # The usage check comes first: is_switchable reads the saved logins.
         if candidate.id == active.id or is_unusable(candidate):
             continue
+        candidate_has_session_limit = session_first is None or has_session_limit(candidate)
         found = eligible_utilization(
             usage, limit, trigger, rule, hysteresis=hysteresis, active_weekly_reset=active_weekly_reset,
             drain_within=drain_within, watch_fable=watch_fable, now=now,
+            session_first=session_first, candidate_has_session_limit=candidate_has_session_limit,
         )
         if found is None or not is_switchable(candidate):
             continue
@@ -528,7 +587,8 @@ def ranked_targets(
             keeps_fable = f <= c
         reset = weekly_reset(usage, limit, now)
         reset_minute = math.floor(reset / 60) if reset is not None else None
-        ranked.append(_Ranked(candidate, position, _room(rule, limit, found), keeps_fable, reset_minute))
+        group = session_first_group(trigger, session_first, candidate_has_session_limit, session_reading(usage, now))
+        ranked.append(_Ranked(candidate, position, _room(rule, limit, found), keeps_fable, reset_minute, group))
 
     if strategy == Strategy.MOST_ROOM:
         # Fable to spare first, then most room under each account's own limits, then
@@ -544,7 +604,24 @@ def ranked_targets(
             -r.room,
             r.position,
         ))
+    # 2.6: a stable partition by group keeps the strategy's order inside each group.
+    ranked.sort(key=lambda r: r.group)
     return [r.account for r in ranked]
+
+
+def session_first_group(trigger: Trigger, session_first: SessionFirst | None, has_session_limit: bool,
+                        session_use: float | None) -> int:
+    """2.6 (``AutoSwitchEngine.sessionFirstGroup``): which group a candidate ranks in, the strategy
+    deciding inside each group. 0 for every account with the setting off, and for early drain.
+
+    0: an account WITH a 5-hour limit whose 5-hour use is at most the setting's number (no
+    reading counts as 0). 1: an account with NO 5-hour limit (Ultra). 2: an account with a 5-hour
+    limit used past the number: left to reset while an Ultra account can take the user."""
+    if session_first is None or trigger == Trigger.DRAIN_EARLY:
+        return 0
+    if not has_session_limit:
+        return 1
+    return 0 if session_first.admits(session_use) else 2
 
 
 # --- the plan, :285-347 and rules 1, 2, 9 ---------------------------------------------
@@ -597,6 +674,8 @@ def _plan_once(
     drain_within: float,
     now: float,
     relaxed: bool,
+    has_session_limit: Callable[[Any], bool] = lambda account: True,
+    session_first: SessionFirst | None = None,
 ) -> Plan | None:
     def ranked(limit: Limit, trigger: Trigger, active_weekly_reset: float | None) -> list[Any]:
         """:363-437 with this plan's arguments."""
@@ -606,6 +685,7 @@ def _plan_once(
             hysteresis=hysteresis, limit=limit, trigger=trigger, strategy=strategy,
             active_weekly_reset=active_weekly_reset, drain_within=drain_within,
             watch_fable=watch_fable, now=now, relaxed=relaxed,
+            has_session_limit=has_session_limit, session_first=session_first,
         )
 
     # Rule 0: no subscription. An active account that cannot be used at all is left
@@ -638,6 +718,14 @@ def _plan_once(
             targets = ranked(Limit.FABLE, Trigger.THRESHOLD, None)
             if targets:
                 return Plan(Limit.FABLE, Trigger.THRESHOLD, None, relaxed, targets)
+
+    # 2.6: off an account with no 5-hour limit (Ultra) onto one that has one, as soon as such an
+    # account has room again. Strict pass only: the relaxed pass exists for an account past a limit.
+    if (session_first is not None and not threshold_reached and not relaxed and not active_rule.manual_only
+            and not has_session_limit(active)):
+        targets = ranked(Limit.WINDOWS, Trigger.SESSION_FIRST, None)
+        if targets:
+            return Plan(Limit.WINDOWS, Trigger.SESSION_FIRST, None, False, targets)
 
     # Early drain (:336-346): only when no limit was reached at all, the active
     # account is not Manual only, the strategy is Resets soonest and early
@@ -686,6 +774,8 @@ def plan(
     drain_early: bool = False,
     drain_within: float = 24 * 3600.0,
     now: float,
+    has_session_limit: Callable[[Any], bool] = lambda account: True,
+    session_first: SessionFirst | None = None,
 ) -> Plan | None:
     """Which limit to act on, by which rule, and where to go; None to stay put.
 
@@ -704,6 +794,11 @@ def plan(
     Rule 9 (weekly overflow): when the strict plan is None and overflow holds, the
     result is the same plan with every weekly rule raised to ``max(weekly, session)``
     and ``Plan.relaxed`` set.
+
+    2.6, ``session_first`` ("Use accounts with a 5-hour limit first", None = off): off an
+    account for which ``has_session_limit`` is False (Ultra) onto one with a 5-hour limit as soon
+    as it has room (trigger ``sessionFirst``), and every threshold and no-subscription ranking
+    puts accounts with a 5-hour limit first (:func:`session_first_group`).
     """
     strategy = Strategy(strategy)
     common = dict(
@@ -711,7 +806,7 @@ def plan(
         is_switchable=is_switchable, is_unusable=is_unusable,
         active_sampled_this_cycle=active_sampled_this_cycle, rule_of=rule_of, defaults=defaults,
         hysteresis=hysteresis, watch_fable=watch_fable, strategy=strategy, drain_early=drain_early,
-        drain_within=drain_within, now=now,
+        drain_within=drain_within, now=now, has_session_limit=has_session_limit, session_first=session_first,
     )
     strict = _plan_once(relaxed=False, **common)
     if strict is not None:

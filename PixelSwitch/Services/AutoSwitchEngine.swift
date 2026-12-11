@@ -435,6 +435,10 @@ extension AutoSwitchEngine {
     ///   within `drainWithin`; the same ceilings with `drainMinimumRoom`; and
     ///   with Fable switching on, Fable under the weekly ceiling too.
     /// - `.noSubscription`: `.windows` only, ceilings with `drainMinimumRoom`.
+    /// - `.sessionFirst` (2.6): `.windows` only, a candidate WITH a 5-hour limit
+    ///   (`candidateHasSessionLimit`), the threshold ceilings, its 5-hour use at
+    ///   most `sessionFirst.maxSessionUse` (no reading = 0), and with Fable
+    ///   switching on, Fable under the weekly ceiling.
     /// Manual only is never eligible, by any rule.
     static func eligibleWindowed(
         _ usage: UsageAPIResponse?,
@@ -446,6 +450,8 @@ extension AutoSwitchEngine {
         activeWeeklyReset: Date?,
         drainWithin: TimeInterval,
         watchFable: Bool,
+        sessionFirst: SessionFirst? = nil,
+        candidateHasSessionLimit: Bool = true,
         asOf now: Date = Date()
     ) -> WindowReadings? {
         let r = relaxed ? rule.relaxed : rule
@@ -477,6 +483,22 @@ extension AutoSwitchEngine {
                   let cs = ceiling(threshold: r.session, room: drainMinimumRoom),
                   let cw = ceiling(threshold: r.weekly, room: drainMinimumRoom) else { return nil }
             return readingsUnder(usage, session: cs, weekly: cw, asOf: now)
+        case .sessionFirst:
+            // An account WITH a 5-hour limit, under its own limits by the threshold
+            // rule's room, whose 5-hour use is at most the setting's number (no
+            // reading counts as 0: its window has reset), and, with Fable switching
+            // on, Fable under the weekly ceiling, so the next refresh does not move
+            // the user straight off it.
+            guard limit == .windows, let sessionFirst, candidateHasSessionLimit,
+                  let cs = ceiling(threshold: r.session, room: hysteresisPct),
+                  let cw = ceiling(threshold: r.weekly, room: hysteresisPct),
+                  var readings = readingsUnder(usage, session: cs, weekly: cw, asOf: now),
+                  sessionFirst.admits(readings.session) else { return nil }
+            if watchFable, let fable = utilization(usage, limit: .fable, asOf: now) {
+                if fable > cw { return nil }
+                readings.fable = fable
+            }
+            return readings
         }
     }
 
@@ -488,7 +510,13 @@ extension AutoSwitchEngine {
     ///    left at once, whatever its rule.
     /// 1. Threshold: the windows first (session, then weekly), then Fable
     ///    (only when `watchFable`), against the ACTIVE account's leave-at pair.
-    /// 2. Early drain: only when no threshold was reached at all, the active
+    /// 2. Accounts with a 5-hour limit first (2.6, only with `sessionFirst`):
+    ///    only in the strict pass, when no threshold was reached at all, the
+    ///    active account has NO 5-hour limit (Ultra) and is not Manual only, and
+    ///    an account with a 5-hour limit is eligible by `.sessionFirst`. With
+    ///    `sessionFirst` every threshold and no-subscription ranking also puts
+    ///    those accounts first (`sessionFirstOrder`).
+    /// 3. Early drain: only when no threshold was reached at all, the active
     ///    account is not Manual only, the strategy is `.resetsSoonest` and
     ///    `drainEarly` is on.
     ///
@@ -501,6 +529,9 @@ extension AutoSwitchEngine {
     ///   - activeSampledThisCycle: whether the active account's sample was taken
     ///     by the cycle that is asking; only RETAINED readings need the strict
     ///     expiry check.
+    ///   - hasSessionLimit: whether an account has a 5-hour limit (false for
+    ///     Ultra); read only when `sessionFirst` is on.
+    ///   - sessionFirst: "Use accounts with a 5-hour limit first", or nil (off).
     static func planWindowed(
         active: Account,
         candidates: [Account],
@@ -515,6 +546,8 @@ extension AutoSwitchEngine {
         strategy: AutoSwitchStrategy = .mostRoom,
         drainEarly: Bool = false,
         drainWithin: TimeInterval = 24 * 3600,
+        hasSessionLimit: (Account) -> Bool = { _ in true },
+        sessionFirst: SessionFirst? = nil,
         asOf now: Date = Date()
     ) -> WindowedPlan? {
         func make(relaxed: Bool) -> WindowedPlan? {
@@ -522,7 +555,7 @@ extension AutoSwitchEngine {
                        isSwitchable: isSwitchable, isUnusable: isUnusable, activeSampledThisCycle: activeSampledThisCycle,
                        rule: rule, defaults: defaults, relaxed: relaxed, hysteresisPct: hysteresisPct,
                        watchFable: watchFable, strategy: strategy, drainEarly: drainEarly,
-                       drainWithin: drainWithin, asOf: now)
+                       drainWithin: drainWithin, hasSessionLimit: hasSessionLimit, sessionFirst: sessionFirst, asOf: now)
         }
         if let strict = make(relaxed: false) { return strict }
         guard overflowHolds(activeUnusable: isUnusable(active), activeUsage: usageByAccount[active.id],
@@ -547,6 +580,8 @@ extension AutoSwitchEngine {
         strategy: AutoSwitchStrategy,
         drainEarly: Bool,
         drainWithin: TimeInterval,
+        hasSessionLimit: (Account) -> Bool,
+        sessionFirst: SessionFirst?,
         asOf now: Date
     ) -> WindowedPlan? {
         if isUnusable(active) {
@@ -554,7 +589,8 @@ extension AutoSwitchEngine {
                 active: active, candidates: candidates, usageByAccount: usageByAccount,
                 isSwitchable: isSwitchable, isUnusable: isUnusable, rule: rule, relaxed: relaxed,
                 hysteresisPct: hysteresisPct, limit: .windows, trigger: .noSubscription, strategy: strategy,
-                activeWeeklyReset: nil, drainWithin: drainWithin, watchFable: watchFable, asOf: now)
+                activeWeeklyReset: nil, drainWithin: drainWithin, watchFable: watchFable,
+                hasSessionLimit: hasSessionLimit, sessionFirst: sessionFirst, asOf: now)
             return targets.isEmpty ? nil : WindowedPlan(limit: .windows, trigger: .noSubscription, window: nil, relaxed: relaxed, targets: targets)
         }
         let activeRule = relaxed ? rule(active).relaxed : rule(active)
@@ -578,9 +614,25 @@ extension AutoSwitchEngine {
                 active: active, candidates: candidates, usageByAccount: usageByAccount,
                 isSwitchable: isSwitchable, isUnusable: isUnusable, rule: rule, relaxed: relaxed,
                 hysteresisPct: hysteresisPct, limit: limit, trigger: .threshold, strategy: strategy,
-                activeWeeklyReset: nil, drainWithin: drainWithin, watchFable: watchFable, asOf: now)
+                activeWeeklyReset: nil, drainWithin: drainWithin, watchFable: watchFable,
+                hasSessionLimit: hasSessionLimit, sessionFirst: sessionFirst, asOf: now)
             if !targets.isEmpty {
                 return WindowedPlan(limit: limit, trigger: .threshold, window: fired, relaxed: relaxed, targets: targets)
+            }
+        }
+
+        // 2.6: off an account with no 5-hour limit (Ultra) onto one that has one,
+        // as soon as such an account has room again (its 5-hour window reset).
+        // Strict pass only: the relaxed pass exists for an account past a limit.
+        if let sessionFirst, !thresholdReached, !relaxed, !activeRule.manualOnly, !hasSessionLimit(active) {
+            let targets = rankedTargetsWindowed(
+                active: active, candidates: candidates, usageByAccount: usageByAccount,
+                isSwitchable: isSwitchable, isUnusable: isUnusable, rule: rule, relaxed: false,
+                hysteresisPct: hysteresisPct, limit: .windows, trigger: .sessionFirst, strategy: strategy,
+                activeWeeklyReset: nil, drainWithin: drainWithin, watchFable: watchFable,
+                hasSessionLimit: hasSessionLimit, sessionFirst: sessionFirst, asOf: now)
+            if !targets.isEmpty {
+                return WindowedPlan(limit: .windows, trigger: .sessionFirst, window: nil, relaxed: false, targets: targets)
             }
         }
 
@@ -592,7 +644,8 @@ extension AutoSwitchEngine {
             active: active, candidates: candidates, usageByAccount: usageByAccount,
             isSwitchable: isSwitchable, isUnusable: isUnusable, rule: rule, relaxed: relaxed,
             hysteresisPct: hysteresisPct, limit: .windows, trigger: .drainEarly, strategy: strategy,
-            activeWeeklyReset: activeWeeklyReset, drainWithin: drainWithin, watchFable: watchFable, asOf: now)
+            activeWeeklyReset: activeWeeklyReset, drainWithin: drainWithin, watchFable: watchFable,
+            hasSessionLimit: hasSessionLimit, sessionFirst: sessionFirst, asOf: now)
         return targets.isEmpty ? nil : WindowedPlan(limit: .windows, trigger: .drainEarly, window: nil, relaxed: relaxed, targets: targets)
     }
 
@@ -622,6 +675,8 @@ extension AutoSwitchEngine {
         activeWeeklyReset: Date?,
         drainWithin: TimeInterval,
         watchFable: Bool,
+        hasSessionLimit: (Account) -> Bool = { _ in true },
+        sessionFirst: SessionFirst? = nil,
         asOf now: Date = Date()
     ) -> [Account] {
         struct Ranked {
@@ -638,6 +693,8 @@ extension AutoSwitchEngine {
             /// fetch's own microseconds, so two accounts on the same weekly
             /// schedule never compare exactly equal.
             let resetMinute: Double?
+            /// 2.6: the `sessionFirstOrder` group (0 with the setting off).
+            let group: Int
         }
 
         let eligible = candidates.enumerated().compactMap { position, candidate -> Ranked? in
@@ -647,7 +704,10 @@ extension AutoSwitchEngine {
             guard candidate.id != active.id, !isUnusable(candidate),
                   let readings = eligibleWindowed(usage, limit: limit, trigger: trigger, rule: own, relaxed: relaxed,
                                                   hysteresisPct: hysteresisPct, activeWeeklyReset: activeWeeklyReset,
-                                                  drainWithin: drainWithin, watchFable: watchFable, asOf: now),
+                                                  drainWithin: drainWithin, watchFable: watchFable,
+                                                  sessionFirst: sessionFirst,
+                                                  candidateHasSessionLimit: sessionFirst == nil || hasSessionLimit(candidate),
+                                                  asOf: now),
                   isSwitchable(candidate) else { return nil }
             let r = relaxed ? own.relaxed : own
             let room: Double
@@ -661,7 +721,11 @@ extension AutoSwitchEngine {
                 .flatMap { fable in Self.ceiling(threshold: r.weekly, room: hysteresisPct).map { fable <= $0 } } ?? false
             let resetMinute = weeklyReset(usage, limit: limit, asOf: now)
                 .map { ($0.timeIntervalSince1970 / 60).rounded(.down) }
-            return Ranked(account: candidate, position: position, room: room, keepsFable: keepsFable, resetMinute: resetMinute)
+            let group = sessionFirstGroup(trigger: trigger, sessionFirst: sessionFirst,
+                                          hasSessionLimit: sessionFirst == nil || hasSessionLimit(candidate),
+                                          sessionUse: reading(usage?.fiveHour, asOf: now, requireKnownWindow: false))
+            return Ranked(account: candidate, position: position, room: room, keepsFable: keepsFable,
+                          resetMinute: resetMinute, group: group)
         }
 
         let ordered: [Ranked]
@@ -687,7 +751,26 @@ extension AutoSwitchEngine {
                 }
             }
         }
-        return ordered.map(\.account)
+        // 2.6: a stable partition by group keeps the strategy's order inside each group.
+        return ordered.enumerated()
+            .sorted { ($0.element.group, $0.offset) < ($1.element.group, $1.offset) }
+            .map(\.element.account)
+    }
+
+    /// 2.6, "Use accounts with a 5-hour limit first": which group a candidate
+    /// ranks in, the strategy deciding inside each group. 0 for every account
+    /// with the setting off, and for the `.drainEarly` rule.
+    ///
+    /// - 0: an account WITH a 5-hour limit whose 5-hour use is at most the
+    ///   setting's number (no reading counts as 0: its window has reset).
+    /// - 1: an account with NO 5-hour limit (Ultra).
+    /// - 2: an account with a 5-hour limit used past the setting's number: it is
+    ///   left to reset while an Ultra account can take the user, and used only
+    ///   when nothing else can.
+    static func sessionFirstGroup(trigger: Trigger, sessionFirst: SessionFirst?, hasSessionLimit: Bool, sessionUse: Double?) -> Int {
+        guard let sessionFirst, trigger != .drainEarly else { return 0 }
+        guard hasSessionLimit else { return 1 }
+        return sessionFirst.admits(sessionUse) ? 0 : 2
     }
 }
 
@@ -698,7 +781,32 @@ extension AutoSwitchEngine {
     /// subscription and cannot be used at all. (1.7's `exhausted`, a fallback
     /// at 100% for the old 10-point room, went in 1.8: with one point of room
     /// the threshold rule already takes every account it could.)
-    enum Trigger: String, Sendable { case threshold, drainEarly, noSubscription }
+    /// 2.6 adds `sessionFirst`: the active account has no 5-hour limit (Ultra)
+    /// and an account with one has room again ("Use accounts with a 5-hour
+    /// limit first").
+    enum Trigger: String, Sendable { case threshold, drainEarly, noSubscription, sessionFirst }
+
+    /// 2.6, "Use accounts with a 5-hour limit first" (founder, 2026-12-10):
+    /// while on an Ultra account (no 5-hour limit), move to an account that has
+    /// a 5-hour limit as soon as it has room again, and when leaving any account
+    /// try those accounts before an Ultra one; but not one whose 5-hour use is
+    /// over `maxSessionUse` ("Just let it reset before it switches over to it").
+    struct SessionFirst: Equatable, Sendable {
+        /// The highest 5-hour use, in percent, at which an account with a 5-hour
+        /// limit is taken first. 0-100.
+        var maxSessionUse: Double
+
+        init(maxSessionUse: Double) {
+            self.maxSessionUse = maxSessionUse
+        }
+
+        /// Whether a 5-hour reading is low enough. No reading counts as 0: an
+        /// account with a 5-hour limit and no current reading has had its window
+        /// reset (a reading whose reset time has passed is dropped).
+        func admits(_ sessionUse: Double?) -> Bool {
+            (sessionUse ?? 0) <= maxSessionUse
+        }
+    }
 }
 
 /// Whether auto-switch also acts on the weekly Fable allowance. On by default;
@@ -727,6 +835,9 @@ enum AutoSwitchSettings {
     static let strategyKey = "autoSwitchStrategy"
     static let drainEarlyKey = "autoSwitchDrainEarly"
     static let drainWithinHoursKey = "autoSwitchDrainWithinHours"
+    /// 2.6: "Use accounts with a 5-hour limit first" and its highest 5-hour use.
+    static let sessionFirstKey = "autoSwitchSessionFirst"
+    static let sessionFirstMaxUseKey = "autoSwitchSessionFirstMaxUse"
 
     /// The global DEFAULT threshold only (Settings → General, settings key
     /// autoSwitch.threshold). Never below 50: a 0% default would stop every
@@ -742,11 +853,16 @@ enum AutoSwitchSettings {
     static let manualOnlyThreshold = 0.0
     /// How soon a weekly reset must be for an early drain, in hours.
     static let drainHoursRange = 1.0...72.0
+    /// The highest 5-hour use at which "Use accounts with a 5-hour limit first"
+    /// takes an account, in percent.
+    static let sessionFirstMaxUseRange = 0.0...100.0
 
     /// The default threshold when none has been saved.
     static let fallbackThreshold = 90.0
     /// The drain window when none has been saved.
     static let fallbackDrainWithinHours = 24.0
+    /// The highest 5-hour use for "Use accounts with a 5-hour limit first" when none has been saved.
+    static let fallbackSessionFirstMaxUse = 50.0
 
     /// The global default threshold (Settings → General → Default threshold).
     /// Unset (read as 0) means 90, as before; anything else is kept in range.
@@ -792,6 +908,24 @@ enum AutoSwitchSettings {
             return fallbackDrainWithinHours
         }
         return min(max(stored, drainHoursRange.lowerBound), drainHoursRange.upperBound)
+    }
+
+    /// "Use accounts with a 5-hour limit first". Off unless turned on.
+    static func sessionFirstOn(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: sessionFirstKey) as? Bool ?? false
+    }
+
+    /// Its highest 5-hour use, a whole number kept in 0–100. Unset or not a number reads as 50.
+    static func sessionFirstMaxUse(in defaults: UserDefaults = .standard) -> Double {
+        guard let stored = defaults.object(forKey: sessionFirstMaxUseKey) as? Double, stored.isFinite else {
+            return fallbackSessionFirstMaxUse
+        }
+        return min(max(stored.rounded(), sessionFirstMaxUseRange.lowerBound), sessionFirstMaxUseRange.upperBound)
+    }
+
+    /// What the engine is handed: the setting with its number, or nil while it is off.
+    static func sessionFirst(in defaults: UserDefaults = .standard) -> AutoSwitchEngine.SessionFirst? {
+        sessionFirstOn(in: defaults) ? AutoSwitchEngine.SessionFirst(maxSessionUse: sessionFirstMaxUse(in: defaults)) : nil
     }
 
     /// `value` kept within 50–100; a value that is not a number reads as 90.

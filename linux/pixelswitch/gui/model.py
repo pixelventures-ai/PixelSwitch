@@ -27,6 +27,8 @@ PRIORITY_MENU: tuple[int, ...] = tuple(range(1, 10))
 PRIORITY_RANGE = (1, 99)
 DEFAULT_RANGE = (50, 100)
 DRAIN_HOURS_RANGE = (1, 72)
+#: 2.6: "Use accounts with a 5-hour limit first": the highest 5-hour use, in percent.
+SESSION_FIRST_MAX_USE_RANGE = (0, 100)
 REFRESH_CHOICES: tuple[tuple[int, str], ...] = (
     (15, "15 seconds"), (30, "30 seconds"), (60, "1 minute"), (300, "5 minutes"), (600, "10 minutes"),
 )
@@ -47,6 +49,11 @@ TEXT_MANUAL_ONLY_NOTE = "Manual only accounts are never switched to automaticall
 TEXT_PRIORITY_NOTE = "Auto-switch follows these numbers only when it chooses by Priority."
 TEXT_OVERFLOW = "When no account under its weekly limit can take you, the session limit decides."
 TEXT_FABLE = "Fable uses the weekly limit."
+TEXT_SESSION_FIRST = (
+    "While you're on an Ultra account, which has no 5-hour limit, PixelSwitch moves you to an account that has one "
+    "(such as Pro) as soon as it has room again, usually right after its 5-hour limit resets. When it leaves any "
+    "account, it tries those accounts before an Ultra one. An account whose 5-hour use is above this number is left "
+    "to reset first.")
 TEXT_NOWHERE_TO_GO = "Every account except the one you're using is Manual only, so auto-switch has nowhere to move you."
 TEXT_PRIORITY_HELP = "Auto-switch tries accounts with lower numbers first when it chooses by Priority. Accounts with no number come last."
 TEXT_RESIGN_MESSAGE = "Session expired. Click Re-sign to fix."

@@ -592,6 +592,7 @@ do {
 runAutoSwitchRulesTests()
 runConformanceTests()
 runTwoWindowTests()
+runSessionFirstTests()
 runLoginSafetyTests()
 runRemovalAndBackupTests()
 runSourcePinTests()

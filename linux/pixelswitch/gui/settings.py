@@ -111,6 +111,25 @@ class GeneralPage(Adw.PreferencesPage):
         self._drain_debounce = Debouncer(SETTING_PAUSE_MS, lambda: self._set("autoSwitch.drainWithinHours", int(self.drain_hours.get_value())))
         self.drain_hours.connect("notify::value", lambda *_a: None if self._updating else self._drain_debounce.trigger())
         auto.add(self.drain_hours)
+
+        # 2.6: "Use accounts with a 5-hour limit first".
+        self.session_first = Adw.SwitchRow()
+        self.session_first.set_title("Use accounts with a 5-hour limit first")
+        self.session_first.set_subtitle(model.TEXT_SESSION_FIRST)
+        self.session_first.set_use_markup(False)
+        self.session_first.connect("notify::active",
+                                   lambda *_a: self._set("autoSwitch.sessionFirst", self.session_first.get_active()))
+        auto.add(self.session_first)
+        self.session_first_max = Adw.SpinRow.new_with_range(model.SESSION_FIRST_MAX_USE_RANGE[0],
+                                                            model.SESSION_FIRST_MAX_USE_RANGE[1], 5)
+        self.session_first_max.set_title("Only if its 5-hour use is at most")
+        self.session_first_max.set_subtitle("Percent used")
+        self.session_first_max.set_use_markup(False)
+        self._session_first_debounce = Debouncer(
+            SETTING_PAUSE_MS, lambda: self._set("autoSwitch.sessionFirstMaxUse", int(self.session_first_max.get_value())))
+        self.session_first_max.connect("notify::value",
+                                       lambda *_a: None if self._updating else self._session_first_debounce.trigger())
+        auto.add(self.session_first_max)
         self.how_it_works = caption(
             "When the active account's 5-hour, weekly or Fable usage reaches its threshold, PixelSwitch switches to another account "
             "that is under its own threshold (at least a point under) and is not Manual only. Turn off the Fable switch above to "
@@ -132,13 +151,14 @@ class GeneralPage(Adw.PreferencesPage):
         self.add(refresh)
 
         self._rows_for_auto = (self.session_default, self.weekly_default, self.on_fable, self.strategy, self.priority_note,
-                               self.drain_early, self.drain_hours)
+                               self.drain_early, self.drain_hours, self.session_first, self.session_first_max)
 
     def flush(self) -> None:
         """Sends any number typed in the last half second (the window is closing)."""
         self.session_default.debounce.flush()
         self.weekly_default.debounce.flush()
         self._drain_debounce.flush()
+        self._session_first_debounce.flush()
 
     def _percent_row(self, title: str, key: str) -> Adw.SpinRow:
         row = Adw.SpinRow.new_with_range(model.DEFAULT_RANGE[0], model.DEFAULT_RANGE[1], 1)
@@ -191,6 +211,11 @@ class GeneralPage(Adw.PreferencesPage):
             soonest = strategy == "resetsSoonest"
             self.drain_early.set_visible(soonest)
             self.drain_hours.set_visible(soonest and early)
+            first = bool(settings.get("autoSwitch.sessionFirst", False))
+            self.session_first.set_active(first)
+            if not self._session_first_debounce.pending:
+                self.session_first_max.set_value(float(settings.get("autoSwitch.sessionFirstMaxUse", 50)))
+            self.session_first_max.set_visible(first)
             interval = settings.get("refreshInterval", 300)
             seconds = [s for s, _ in model.REFRESH_CHOICES]
             self.interval.set_selected(seconds.index(interval) if interval in seconds else 3)

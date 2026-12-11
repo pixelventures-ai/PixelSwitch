@@ -20,7 +20,7 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
-from . import engine
+from . import account_plan, engine
 from .accounts import Account
 from .credtools import gate_is_switchable, is_usable_login
 from .logins import Login, login_from_credential
@@ -126,6 +126,25 @@ class UsageMixin:
             backup = self.backups.get(account.id)
             credential = backup.token if backup is not None else None
         return login_from_credential(credential) if credential else None
+
+    def has_session_limit(self, account: Account, backups: dict | None = None) -> bool:
+        """Whether ``account`` has a 5-hour limit (False for Ultra), for "Use accounts with a 5-hour
+        limit first" (2.6). The tier comes from the account's login: the live one for the active
+        account (with its saved one as a fallback), the saved one for every other; a real 5-hour
+        reading in its usage means it has the limit, whatever the tier says."""
+        stored = self.account_by_id(account.id) or account
+        backup = (backups.get(account.id) if backups is not None else self.backups.get(account.id))
+        tier = None
+        if stored.is_active:
+            try:
+                tier = account_plan.tier_from_login(self.login.read_credential(), self.login.read_oauth_account())
+            except OSError:
+                tier = None
+        if tier is None and backup is not None:
+            tier = account_plan.tier_from_login(backup.token, backup.oauth_account)
+        usage = self.usage.get(account.id)
+        observed = usage is not None and usage.five_hour is not None and usage.five_hour.utilization is not None
+        return account_plan.has_session_limit(stored.subscription_type, tier, observed)
 
     def _is_active_now(self, account: Account) -> bool:
         stored = self.account_by_id(account.id)
@@ -451,6 +470,14 @@ class UsageMixin:
         defaults = config.defaults
         drain_within = config.drain_within_hours * 3600
         backups = self.backups.all() or {}
+        session_first = config.session_first
+        session_limits: dict[str, bool] = {}
+
+        def has_session_limit(account: Account) -> bool:
+            if account.id not in session_limits:
+                session_limits[account.id] = self.has_session_limit(account, backups)
+            return session_limits[account.id]
+
         plan = engine.plan(
             active=active,
             candidates=candidates,
@@ -466,6 +493,8 @@ class UsageMixin:
             drain_early=config.drain_early,
             drain_within=drain_within,
             now=now,
+            has_session_limit=has_session_limit,
+            session_first=session_first,
         )
         if plan is None:
             if active_unusable:
@@ -479,12 +508,14 @@ class UsageMixin:
 
         self._is_evaluating = True
         try:
-            self._act_on_plan(active, plan, config, defaults, active_sampled_this_cycle, active_weekly_reset, drain_within)
+            self._act_on_plan(active, plan, config, defaults, active_sampled_this_cycle, active_weekly_reset, drain_within,
+                              has_session_limit)
         finally:
             self._is_evaluating = False
 
     def _act_on_plan(self, active: Account, plan: engine.Plan, config, defaults: engine.Defaults,
-                     active_sampled_this_cycle: bool, active_weekly_reset: float | None, drain_within: float) -> None:
+                     active_sampled_this_cycle: bool, active_weekly_reset: float | None, drain_within: float,
+                     has_session_limit: Callable[[Account], bool] = lambda account: True) -> None:
         limit, trigger, relaxed, ranked = plan.limit, plan.trigger, plan.relaxed, plan.targets
         now = self.clock()
         active_rule = self.rule_for(active, defaults)
@@ -497,6 +528,11 @@ class UsageMixin:
         if trigger == engine.Trigger.NO_SUBSCRIPTION:
             self.log.info(f"[autoSwitch] Rule {trigger.value}, strategy {strategy}: active {active.id} has no active "
                           f"subscription; {len(ranked)} candidate(s){relaxed_note}")
+        elif trigger == engine.Trigger.SESSION_FIRST:
+            most = config.session_first.max_session_use if config.session_first is not None else -1
+            self.log.info(f"[autoSwitch] Rule {trigger.value}, strategy {strategy}: active {active.id} has no 5-hour "
+                          f"limit, and an account with one has room (5-hour use at most {most:.0f}%); "
+                          f"{len(ranked)} candidate(s)")
         else:
             usage = self.usage.get(active.id)
             strict = not active_sampled_this_cycle
@@ -535,7 +571,8 @@ class UsageMixin:
             verified = engine.eligible_utilization(
                 usage, limit, trigger, target_rule, hysteresis=engine.HYSTERESIS,
                 active_weekly_reset=active_weekly_reset, drain_within=drain_within, watch_fable=config.on_fable,
-                now=self.clock(), relaxed=relaxed)
+                now=self.clock(), relaxed=relaxed, session_first=config.session_first,
+                candidate_has_session_limit=config.session_first is None or has_session_limit(target))
             if verified is None:
                 if target_rule.manual_only:
                     self.log.info(f"[autoSwitch] Candidate {target.id} is manual only now; trying next")
@@ -573,6 +610,8 @@ class UsageMixin:
             self.log.info("[autoSwitch] Threshold reached but no candidate verified; staying put")
         elif trigger == engine.Trigger.DRAIN_EARLY:
             self.log.info("[autoSwitch] Early drain found no verified candidate; staying put")
+        elif trigger == engine.Trigger.SESSION_FIRST:
+            self.log.info("[autoSwitch] No account with a 5-hour limit verified; staying put")
         else:
             self.log.info("[autoSwitch] No subscription on the active account, and no candidate verified; staying put")
 

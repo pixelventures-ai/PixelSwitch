@@ -1,0 +1,1668 @@
+{
+ "version": 1,
+ "hysteresisDefault": 1,
+ "cases": [
+  {
+   "name": "off: on an Ultra account, a Pro account whose 5-hour limit reset is left alone",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": null,
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 0,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": null
+   }
+  },
+  {
+   "name": "on: on an Ultra account, a Pro account at 0% of its 5-hour limit takes you",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 0,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "sessionFirst",
+     "relaxed": false,
+     "targets": [
+      "P"
+     ]
+    }
+   }
+  },
+  {
+   "name": "on: a Pro account whose 5-hour window has passed counts as reset, whatever its old reading",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 95,
+       "resets_at": "2026-12-10T11:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "sessionFirst",
+     "relaxed": false,
+     "targets": [
+      "P"
+     ]
+    }
+   }
+  },
+  {
+   "name": "on: a Pro account with no 5-hour number (null) counts as reset",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": null
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "sessionFirst",
+     "relaxed": false,
+     "targets": [
+      "P"
+     ]
+    }
+   }
+  },
+  {
+   "name": "on: a Pro account with no 5-hour window at all counts as reset",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "sessionFirst",
+     "relaxed": false,
+     "targets": [
+      "P"
+     ]
+    }
+   }
+  },
+  {
+   "name": "on: a Pro account above the highest 5-hour use is left to reset",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 60,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": null
+   }
+  },
+  {
+   "name": "on: a Pro account exactly at the highest 5-hour use is taken",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 50,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "sessionFirst",
+     "relaxed": false,
+     "targets": [
+      "P"
+     ]
+    }
+   }
+  },
+  {
+   "name": "on: a highest use of 70 takes a Pro account at 60",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 70
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 60,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "sessionFirst",
+     "relaxed": false,
+     "targets": [
+      "P"
+     ]
+    }
+   }
+  },
+  {
+   "name": "on: a highest use of 0 takes only an untouched Pro account",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 0
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 1,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "Q",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 0,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "sessionFirst",
+     "relaxed": false,
+     "targets": [
+      "Q"
+     ]
+    }
+   }
+  },
+  {
+   "name": "on: a Pro account over its own session threshold is never taken, even at a highest use of 100",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 100
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 95,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": null
+   }
+  },
+  {
+   "name": "on: a Pro account over its weekly threshold is not taken",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 0,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 95,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": null
+   }
+  },
+  {
+   "name": "on: two Pro accounts rank by the strategy (most room left)",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P1",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 30,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 50,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P2",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 10,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 20,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "sessionFirst",
+     "relaxed": false,
+     "targets": [
+      "P2",
+      "P1"
+     ]
+    }
+   }
+  },
+  {
+   "name": "on: two Pro accounts rank by the strategy (priority keeps the list's order)",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "myOrder",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P1",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 10,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 20,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     },
+     "priority": 2
+    },
+    {
+     "id": "P2",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 30,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 50,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     },
+     "priority": 1
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "sessionFirst",
+     "relaxed": false,
+     "targets": [
+      "P2",
+      "P1"
+     ]
+    }
+   }
+  },
+  {
+   "name": "on: another Ultra account is never a target of this rule",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U1",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "U2",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 10,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 60,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U1",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": null
+   }
+  },
+  {
+   "name": "on: a Manual only Ultra account is not left by this rule",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     },
+     "switchThreshold": 0
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 0,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": null
+   }
+  },
+  {
+   "name": "on: a Pro account that cannot be switched to is skipped",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": false,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 0,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": null
+   }
+  },
+  {
+   "name": "on: a Pro account with no subscription is skipped",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": true,
+     "usage": {
+      "five_hour": {
+       "utilization": 0,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": null
+   }
+  },
+  {
+   "name": "on: a Pro account with no reading at all is not taken",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": null
+   }
+  },
+  {
+   "name": "on: with Fable switching on, a Pro account out of Fable is not taken",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 0,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      },
+      "fable": {
+       "utilization": 95,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": null
+   }
+  },
+  {
+   "name": "on: with Fable switching off, a Pro account out of Fable is taken",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": false,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 0,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      },
+      "fable": {
+       "utilization": 95,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "sessionFirst",
+     "relaxed": false,
+     "targets": [
+      "P"
+     ]
+    }
+   }
+  },
+  {
+   "name": "on: on a Pro account, this rule never moves you to another Pro account early",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "P1",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 50,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P2",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 0,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 10,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 5,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "P1",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": null
+   }
+  },
+  {
+   "name": "off: leaving a Pro account at its 5-hour limit, most room left picks the Ultra account",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": null,
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "P1",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 92,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 10,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P2",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 20,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 50,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "P1",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "threshold",
+     "relaxed": false,
+     "targets": [
+      "U",
+      "P2"
+     ],
+     "window": "session"
+    }
+   }
+  },
+  {
+   "name": "on: leaving a Pro account at its 5-hour limit, another Pro account comes before the Ultra account",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "P1",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 92,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 10,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P2",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 20,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 50,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "P1",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "threshold",
+     "relaxed": false,
+     "targets": [
+      "P2",
+      "U"
+     ],
+     "window": "session"
+    }
+   }
+  },
+  {
+   "name": "off: a Pro account used past the highest use keeps its place by the strategy",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": null,
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "P1",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 92,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 70,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P2",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 60,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 10,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "P1",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "threshold",
+     "relaxed": false,
+     "targets": [
+      "P2",
+      "U"
+     ],
+     "window": "session"
+    }
+   }
+  },
+  {
+   "name": "on: a Pro account used past the highest use comes after the Ultra account",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "P1",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 92,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 70,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P2",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 60,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 10,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "P1",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "threshold",
+     "relaxed": false,
+     "targets": [
+      "U",
+      "P2"
+     ],
+     "window": "session"
+    }
+   }
+  },
+  {
+   "name": "on: an Ultra account at its weekly limit moves to a Pro account before another Ultra account",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U1",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 92,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "U2",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 10,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 40,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U1",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "threshold",
+     "relaxed": false,
+     "targets": [
+      "P",
+      "U2"
+     ],
+     "window": "weekly"
+    }
+   }
+  },
+  {
+   "name": "on: with no subscription on the active account, Pro accounts come first",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "P1",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": true,
+     "usage": {
+      "five_hour": {
+       "utilization": 10,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 10,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 10,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P2",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 20,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 50,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "P1",
+   "activeSampledThisCycle": true,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "noSubscription",
+     "relaxed": false,
+     "targets": [
+      "P2",
+      "U"
+     ]
+    }
+   }
+  },
+  {
+   "name": "on: a retained Ultra reading does not stop the move (the rule needs no reading of the active account)",
+   "now": "2026-12-10T12:00:00Z",
+   "settings": {
+    "strategy": "mostRoom",
+    "watchFable": true,
+    "sessionFirst": {
+     "maxSessionUse": 50
+    },
+    "defaults": {
+     "base": 90
+    }
+   },
+   "accounts": [
+    {
+     "id": "U",
+     "hasSessionLimit": false,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "seven_day": {
+       "utilization": 30,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    },
+    {
+     "id": "P",
+     "hasSessionLimit": true,
+     "switchable": true,
+     "unusable": false,
+     "usage": {
+      "five_hour": {
+       "utilization": 0,
+       "resets_at": "2026-12-10T14:00:00Z"
+      },
+      "seven_day": {
+       "utilization": 40,
+       "resets_at": "2026-12-15T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "active": "U",
+   "activeSampledThisCycle": false,
+   "expect": {
+    "plan": {
+     "limit": "windows",
+     "trigger": "sessionFirst",
+     "relaxed": false,
+     "targets": [
+      "P"
+     ]
+    }
+   }
+  }
+ ]
+}

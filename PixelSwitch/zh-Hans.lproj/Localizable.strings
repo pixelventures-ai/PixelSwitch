@@ -219,6 +219,10 @@
 "Switch early to use quota before it resets" = "提前切换，在重置前用完额度";
 "Within %lld hours" = "%lld 小时内";
 "Switches before the active account reaches its threshold when another account's weekly quota resets within this many hours, sooner than the active account's, and that account still has room." = "当另一个账户的每周额度在这段时间内重置、早于当前账户，且该账户仍有余量时，会在当前账户达到阈值之前切换过去。";
+/* 2.6: Use accounts with a 5-hour limit first */
+"Use accounts with a 5-hour limit first" = "优先使用有 5 小时限制的账户";
+"Only if its 5-hour use is at most %lld%%" = "仅当其 5 小时用量不超过 %lld%%";
+"While you're on an Ultra account, which has no 5-hour limit, PixelSwitch moves you to an account that has one (such as Pro) as soon as it has room again, usually right after its 5-hour limit resets. When it leaves any account, it tries those accounts before an Ultra one. An account whose 5-hour use is above this number is left to reset first." = "当你使用没有 5 小时限制的 Ultra 账户时，一旦有 5 小时限制的账户（例如 Pro）重新有余量，通常是在其 5 小时限制重置后，PixelSwitch 就会切换到该账户。离开任何账户时，会先尝试这些账户，再考虑 Ultra 账户。5 小时用量高于此数值的账户会先等待重置。";
 
 /* Settings → Accounts (1.2) */
 "Weekly resets %@" = "每周：%@ 重置";

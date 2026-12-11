@@ -219,6 +219,10 @@
 "Switch early to use quota before it resets" = "Basculer plus tôt pour utiliser le quota avant sa réinitialisation";
 "Within %lld hours" = "Dans les %lld heures";
 "Switches before the active account reaches its threshold when another account's weekly quota resets within this many hours, sooner than the active account's, and that account still has room." = "Bascule avant que le compte actif n'atteigne son seuil lorsque le quota hebdomadaire d'un autre compte se réinitialise dans ce délai, plus tôt que celui du compte actif, et qu'il reste de la marge sur ce compte.";
+/* 2.6: Use accounts with a 5-hour limit first */
+"Use accounts with a 5-hour limit first" = "Utiliser d’abord les comptes avec une limite de 5 heures";
+"Only if its 5-hour use is at most %lld%%" = "Seulement si son utilisation sur 5 heures est d’au plus %lld%%";
+"While you're on an Ultra account, which has no 5-hour limit, PixelSwitch moves you to an account that has one (such as Pro) as soon as it has room again, usually right after its 5-hour limit resets. When it leaves any account, it tries those accounts before an Ultra one. An account whose 5-hour use is above this number is left to reset first." = "Tant que vous utilisez un compte Ultra, qui n’a pas de limite de 5 heures, PixelSwitch vous fait passer sur un compte qui en a une (comme Pro) dès qu’il a de nouveau de la marge, en général juste après la réinitialisation de sa limite de 5 heures. Quand il quitte un compte, il essaie ces comptes avant un compte Ultra. Un compte dont l’utilisation sur 5 heures dépasse ce nombre est laissé se réinitialiser d’abord.";
 
 /* Settings → Accounts (1.2) */
 "Weekly resets %@" = "Hebdomadaire : réinitialisation %@";

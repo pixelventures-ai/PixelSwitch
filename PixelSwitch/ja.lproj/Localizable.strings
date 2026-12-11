@@ -219,6 +219,10 @@
 "Switch early to use quota before it resets" = "リセット前に使い切るため早めに切り替える";
 "Within %lld hours" = "%lld 時間以内";
 "Switches before the active account reaches its threshold when another account's weekly quota resets within this many hours, sooner than the active account's, and that account still has room." = "別のアカウントの週間上限がこの時間内に、かつ現在のアカウントより早くリセットされ、そのアカウントにまだ余裕がある場合、現在のアカウントがしきい値に達する前に切り替えます。";
+/* 2.6: Use accounts with a 5-hour limit first */
+"Use accounts with a 5-hour limit first" = "5 時間制限のあるアカウントを先に使う";
+"Only if its 5-hour use is at most %lld%%" = "5 時間の使用量が %lld%% 以下の場合のみ";
+"While you're on an Ultra account, which has no 5-hour limit, PixelSwitch moves you to an account that has one (such as Pro) as soon as it has room again, usually right after its 5-hour limit resets. When it leaves any account, it tries those accounts before an Ultra one. An account whose 5-hour use is above this number is left to reset first." = "5 時間制限のない Ultra アカウントを使っている間、制限のあるアカウント（Pro など）に再び余裕ができると、PixelSwitch はすぐにそのアカウントへ切り替えます。多くは 5 時間制限がリセットされた直後です。どのアカウントから離れるときも、Ultra アカウントより先にそれらのアカウントを試します。5 時間の使用量がこの数値を超えるアカウントは、先にリセットを待ちます。";
 
 /* Settings → Accounts (1.2) */
 "Weekly resets %@" = "週間: %@ にリセット";

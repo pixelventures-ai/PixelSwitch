@@ -475,7 +475,9 @@ struct UsageReport: Codable, Equatable, Sendable {
 
 /// One pushed event. `type` is `activeAccountChanged`, `usageUpdated`,
 /// `autoSwitched`, `accountsChanged`, `signInChanged` or `error`. An
-/// `autoSwitched` event's `trigger` is `threshold`, `drainEarly` or `noSubscription`
+/// `autoSwitched` event's `trigger` is `threshold`, `drainEarly`, `noSubscription`
+/// or, since 2.6, `sessionFirst` (off an account with no 5-hour limit onto one
+/// that has room again)
 /// (1.7 also sent `exhausted`; 1.8 folded it into `threshold`); 2.0 adds `window`
 /// (`session` or `weekly`, when a window's limit fired) and `relaxed` (the
 /// weekly-overflow pass made the switch). `accountsChanged` carries

@@ -39,6 +39,10 @@ final class SettingsStore {
             return .bool(AutoSwitchSettings.drainEarly)
         case .autoSwitchDrainWithinHours:
             return .number(AutoSwitchSettings.drainWithinHours)
+        case .autoSwitchSessionFirst:
+            return .bool(AutoSwitchSettings.sessionFirstOn())
+        case .autoSwitchSessionFirstMaxUse:
+            return .number(AutoSwitchSettings.sessionFirstMaxUse())
         case .maskEmailAddresses:
             return .bool(EmailDisplay.isMasked)
         case .colorCodeAccounts:
@@ -111,6 +115,11 @@ final class SettingsStore {
         case .autoSwitchDrainWithinHours:
             guard let hours = value.doubleValue else { throw wrongShape(key) }
             defaults.set(hours, forKey: AutoSwitchSettings.drainWithinHoursKey)
+        case .autoSwitchSessionFirst:
+            defaults.set(try bool(value, key), forKey: AutoSwitchSettings.sessionFirstKey)
+        case .autoSwitchSessionFirstMaxUse:
+            guard let percent = value.doubleValue else { throw wrongShape(key) }
+            defaults.set(percent, forKey: AutoSwitchSettings.sessionFirstMaxUseKey)
         case .maskEmailAddresses:
             defaults.set(try bool(value, key), forKey: EmailDisplay.key)
         case .colorCodeAccounts:

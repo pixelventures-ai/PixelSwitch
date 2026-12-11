@@ -29,8 +29,11 @@ from typing import Any, Callable, Mapping
 from .engine import (
     DRAIN_HOURS_RANGE,
     FALLBACK_DRAIN_WITHIN_HOURS,
+    FALLBACK_SESSION_FIRST_MAX_USE,
+    SESSION_FIRST_MAX_USE_RANGE,
     THRESHOLD_RANGE,
     Defaults,
+    SessionFirst,
     Strategy,
     resolve_defaults,
     round_half_away,
@@ -108,6 +111,10 @@ KEYS: tuple[SettingKey, ...] = (
     _k("autoSwitch.drainEarly", "autoSwitchDrainEarly", BOOL, True),
     _k("autoSwitch.drainWithinHours", "autoSwitchDrainWithinHours", number(*DRAIN_HOURS_RANGE, step=1),
        int(FALLBACK_DRAIN_WITHIN_HOURS)),
+    # 2.6: "Use accounts with a 5-hour limit first" and its highest 5-hour use.
+    _k("autoSwitch.sessionFirst", "autoSwitchSessionFirst", BOOL, False),
+    _k("autoSwitch.sessionFirstMaxUse", "autoSwitchSessionFirstMaxUse", number(*SESSION_FIRST_MAX_USE_RANGE, step=1),
+       int(FALLBACK_SESSION_FIRST_MAX_USE)),
     _k("maskEmailAddresses", "maskEmailAddresses", BOOL, False),
     _k("colorCodeAccounts", "colorCodeAccounts", BOOL, True),
     _k("appLanguage", "appLanguage", choice("auto", "en", "zh-Hans", "ja", "de", "fr"), "auto", True),
@@ -128,8 +135,12 @@ KEYS: tuple[SettingKey, ...] = (
 BY_NAME: dict[str, SettingKey] = {key.name: key for key in KEYS}
 NAMES: tuple[str, ...] = tuple(key.name for key in KEYS)
 
+#: The two keys 2.6 added ("Use accounts with a 5-hour limit first").
+KEYS_2_6: tuple[str, ...] = ("autoSwitch.sessionFirst", "autoSwitch.sessionFirstMaxUse")
+
 #: The names of the 22 keys of 1.9 (the Mac's list), for parity checks.
-KEYS_1_9: tuple[str, ...] = tuple(n for n in NAMES if n not in ("autoSwitch.sessionThreshold", "autoSwitch.weeklyThreshold"))
+KEYS_1_9: tuple[str, ...] = tuple(n for n in NAMES if n not in ("autoSwitch.sessionThreshold", "autoSwitch.weeklyThreshold")
+                                  and n not in KEYS_2_6)
 
 #: Spec D15: keys that are stored and validated on Linux but have no effect there.
 NO_EFFECT_ON_LINUX: frozenset[str] = frozenset(key.name for key in KEYS if key.no_effect_on_linux)
@@ -356,6 +367,15 @@ def stored_drain_within_hours(stored: Mapping[str, Any]) -> float:
     return min(max(value, DRAIN_HOURS_RANGE[0]), DRAIN_HOURS_RANGE[1])
 
 
+def stored_session_first_max_use(stored: Mapping[str, Any]) -> float:
+    """``AutoSwitchSettings.sessionFirstMaxUse``: a whole number kept within 0-100; unset or not a
+    finite number reads as 50."""
+    value = _stored_number(stored, "autoSwitchSessionFirstMaxUse")
+    if value is None:
+        return FALLBACK_SESSION_FIRST_MAX_USE
+    return min(max(round_half_away(value), SESSION_FIRST_MAX_USE_RANGE[0]), SESSION_FIRST_MAX_USE_RANGE[1])
+
+
 def _stored_bool(stored: Mapping[str, Any], store_key: str, default: bool) -> bool:
     value = stored.get(store_key)
     return value if isinstance(value, bool) else default
@@ -371,6 +391,14 @@ class AutoSwitchConfig:
     strategy: Strategy
     drain_early: bool
     drain_within_hours: float
+    #: 2.6: "Use accounts with a 5-hour limit first" (off by default) and its highest 5-hour use.
+    session_first_on: bool = False
+    session_first_max_use: float = 50.0
+
+    @property
+    def session_first(self) -> SessionFirst | None:
+        """What the engine is handed: the setting with its number, or None while it is off."""
+        return SessionFirst(self.session_first_max_use) if self.session_first_on else None
 
 
 def read_auto_switch(stored: Mapping[str, Any]) -> AutoSwitchConfig:
@@ -381,6 +409,8 @@ def read_auto_switch(stored: Mapping[str, Any]) -> AutoSwitchConfig:
         strategy=stored_strategy(stored),
         drain_early=_stored_bool(stored, "autoSwitchDrainEarly", True),
         drain_within_hours=stored_drain_within_hours(stored),
+        session_first_on=_stored_bool(stored, "autoSwitchSessionFirst", False),
+        session_first_max_use=stored_session_first_max_use(stored),
     )
 
 
@@ -398,6 +428,8 @@ def read_setting(stored: Mapping[str, Any], key: SettingKey) -> Any:
         return stored_strategy(stored).value
     if name == "autoSwitch.drainWithinHours":
         return _tidy(stored_drain_within_hours(stored))
+    if name == "autoSwitch.sessionFirstMaxUse":
+        return _tidy(stored_session_first_max_use(stored))
     value = stored.get(key.store_key)
     kind = key.kind
     if value is None:
